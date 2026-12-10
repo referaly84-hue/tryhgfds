@@ -115,7 +115,7 @@ function renderTabError(host: HTMLElement, e: (s: any) => string, err: any, onRe
 async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvStatsHelpers) {
   ensureAdvStatsStyles();
   const { api, e } = helpers;
-  host.innerHTML = `<div class="panel"><div class="empty">Загрузка аналитики (xPTS, дуэты, джокеры, вратари)…</div></div>`;
+  host.innerHTML = `<div class="panel"><div class="empty">Загрузка аналитики (ожидаемые очки, дуэты, джокеры, вратари)…</div></div>`;
 
   let d: any;
   try {
@@ -139,33 +139,33 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
   <div class="adv-stack">
     <div class="adv-hero">
       <div>
-        <h2>📈 Продвинутая аналитика: ${e(d.compName || helpers.compName(comp))}</h2>
+        <h2>📈 Справедливая таблица (xPTS) и Аналитика · ${e(d.compName || helpers.compName(comp))}</h2>
         <div class="adv-hero-sub">
-          Ожидаемые очки по модели Пуассона из xG каждого матча, самые опасные дуэты «ассистент + снайпер», результативность замен и углублённая статистика голкиперов выбранного турнира.
+          Показывает, кто в турнире по качеству игры заслуживал больше очков, а кому повезло с реализацией. Ниже — самые опасные связки игроков, лучшие «джокеры» со скамейки и рейтинг надёжности вратарей.
         </div>
       </div>
     </div>
 
     <div class="adv-kpi-row">
       <div class="adv-kpi">
-        <div class="adv-kpi-lbl">🍀 Перебор очков (Pts − xPTS)</div>
+        <div class="adv-kpi-lbl">🍀 Повезло больше всех</div>
         <div class="adv-kpi-val" style="font-size:17px">${maxLucky ? e(maxLucky.team) : "—"}</div>
-        <div class="adv-kpi-sub">${maxLucky ? `${fmtSigned(maxLucky.ptsDiff, 2)} очка (${maxLucky.pts} против ${maxLucky.xPts.toFixed(2)} xPTS)` : "Нет данных"}</div>
+        <div class="adv-kpi-sub">${maxLucky ? `Набрали ${maxLucky.pts} очков, хотя по моментам наиграли на ${maxLucky.xPts.toFixed(2)} (${fmtSigned(maxLucky.ptsDiff, 2)})` : "Нет данных"}</div>
       </div>
       <div class="adv-kpi">
-        <div class="adv-kpi-lbl">🎯 Недобор очков (Pts − xPTS)</div>
+        <div class="adv-kpi-lbl">😤 Недобор очков</div>
         <div class="adv-kpi-val" style="font-size:17px">${maxUnlucky ? e(maxUnlucky.team) : "—"}</div>
-        <div class="adv-kpi-sub">${maxUnlucky ? `${fmtSigned(maxUnlucky.ptsDiff, 2)} очка (${maxUnlucky.pts} против ${maxUnlucky.xPts.toFixed(2)} xPTS)` : "Нет данных"}</div>
+        <div class="adv-kpi-sub">${maxUnlucky ? `Набрали ${maxUnlucky.pts} очков, хотя по игре заслуживали ${maxUnlucky.xPts.toFixed(2)} (${fmtSigned(maxUnlucky.ptsDiff, 2)})` : "Нет данных"}</div>
       </div>
       <div class="adv-kpi">
-        <div class="adv-kpi-lbl">🤝 Лучший дуэт</div>
+        <div class="adv-kpi-lbl">🤝 Лучшая связка «Пас → Гол»</div>
         <div class="adv-kpi-val" style="font-size:16px">${topDuo ? `${e(topDuo.primaryName)} + ${e(topDuo.secondaryName)}` : "—"}</div>
-        <div class="adv-kpi-sub">${topDuo ? `${topDuo.totalGoals} совм. голов (${e(topDuo.team)})` : "Пока нет голевых связок"}</div>
+        <div class="adv-kpi-sub">${topDuo ? `${topDuo.totalGoals} совместных голов (${e(topDuo.team)})` : "Пока нет голевых связок"}</div>
       </div>
       <div class="adv-kpi">
-        <div class="adv-kpi-lbl">🃏 Лучший джокер / 🧤 Сухая серия</div>
+        <div class="adv-kpi-lbl">${topJoker ? "🃏 Лучший запасной (джокер)" : "🧤 Рекорд вратаря без голов"}</div>
         <div class="adv-kpi-val" style="font-size:16px">${topJoker ? `${e(topJoker.name)} (${topJoker.subGa} Г+П)` : bestStreakGk ? `${e(bestStreakGk.name)}` : "—"}</div>
-        <div class="adv-kpi-sub">${bestStreakGk ? `Макс. сухая серия: ${bestStreakGk.bestCleanStreakMin} мин (${e(bestStreakGk.name)})` : "Нет данных"}</div>
+        <div class="adv-kpi-sub">${bestStreakGk ? `Макс. серия без голов: ${bestStreakGk.bestCleanStreakMin} мин (${e(bestStreakGk.name)})` : "Нет данных"}</div>
       </div>
     </div>
 
@@ -173,7 +173,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
     <div class="panel">
       <div class="adv-sec-head">
         <h3>⚖️ Таблица ожидаемых очков (xPTS) · ${e(d.compName || comp)}</h3>
-        <span class="small muted">Сортировка по ожидаемым очкам (модель Пуассона по xG)</span>
+        <span class="small muted">На каком месте должна быть команда, если бы матчи заканчивались строго по голевым моментам</span>
       </div>
       ${xpts.length && xpts.some((x: any) => x.m > 0) ? `
       <div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div>
@@ -181,17 +181,17 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         <table class="adv-num">
           <thead>
             <tr>
-              <th>#xPTS</th>
+              <th title="Место команды по качеству созданных моментов">По игре</th>
               <th class="l">Команда</th>
-              <th>И</th>
-              <th>Очки</th>
-              <th>xPTS</th>
-              <th>Δ Очки</th>
-              <th>Место</th>
-              <th>Δ Место</th>
-              <th>xG</th>
-              <th>xGA</th>
-              <th>xGD</th>
+              <th title="Сыгранные матчи">Матчи</th>
+              <th title="Настоящие очки команды в таблице">Реал. очки</th>
+              <th title="Ожидаемые очки — сколько очков команда заслужила по опасности ударов (xG)">Ожид. очки (xPTS)</th>
+              <th title="Разница между реальными и ожидаемыми очками">Перебор / Недобор</th>
+              <th title="Текущее место в реальной таблице">Реал. место</th>
+              <th title="Разница между местом по игре и реальным местом">+ / − мест</th>
+              <th title="Сколько голов команда должна была забить по качеству своих ударов">Моменты в атаке (xG)</th>
+              <th title="Сколько голов соперники должны были забить в ворота этой команды">Моменты у своих ворот (xGA)</th>
+              <th title="Разница моментов: xG минус xGA">Баланс моментов</th>
             </tr>
           </thead>
           <tbody>
@@ -213,9 +213,13 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
           </tbody>
         </table>
       </div>
-      <p class="small muted" style="margin:10px 0 0">
-        <b>Δ Очки = Очки − xPTS</b>: зелёный плюс — команда набирает больше, чем создаёт по xG (высокая реализация / везение); красный минус — команда недобирает «свои» очки. <b>Δ Место</b> показывает, насколько реальная позиция выше (+) или ниже (−) ожидаемой.
-      </p>` : `<div class="empty">Нет завершённых матчей для расчёта ожидаемых очков.</div>`}
+      <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;color:var(--muted);line-height:1.55">
+        <b style="color:var(--ink)">Как читать эту таблицу:</b><br>
+        • <b>Ожид. очки (xPTS)</b> — сколько очков команда заслуживала набрать исходя из опасности ударов в каждом матче (xG).<br>
+        • <b>Перебор / Недобор</b>: <span style="color:#166534;font-weight:700">зелёный «+»</span> значит команда выжала больше очков, чем наиграла (отличная реализация или везение); <span style="color:#991b1b;font-weight:700">красный «−»</span> значит команда теряет очки там, где по игре должна была выигрывать.<br>
+        • <b>+ / − мест</b> — насколько реальное место в таблице выше (<span style="color:#166534;font-weight:600">+</span>) или ниже (<span style="color:#991b1b;font-weight:600">−</span>) справедливого.<br>
+        • <b>Моменты в атаке (xG)</b> и <b>у своих ворот (xGA)</b> показывают остроту моментов команды и её соперников.
+      </div>` : `<div class="empty">Нет завершённых матчей для расчёта ожидаемых очков.</div>`}
     </div>
 
     <!-- Дуэты и Джокеры -->
@@ -223,7 +227,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       <div class="panel" style="margin-bottom:0">
         <div class="adv-sec-head">
           <h3>🤝 Топ результативных дуэтов</h3>
-          <span class="small muted">Связка «Пас → Гол»</span>
+          <span class="small muted">Один игрок отдал голевой пас — второй забил</span>
         </div>
         ${duos.length ? `
         <div class="wrap">
@@ -231,10 +235,10 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
             <thead>
               <tr>
                 <th>#</th>
-                <th class="l">Дуэт</th>
+                <th class="l">Пара игроков</th>
                 <th class="l">Клуб</th>
-                <th>Голов</th>
-                <th>Разбивка</th>
+                <th title="Сколько голов пара организовала вместе">Совм. голов</th>
+                <th title="Сколько голов забил первый игрок с паса второго : сколько второй с паса первого">Вклад (1:2)</th>
               </tr>
             </thead>
             <tbody>
@@ -246,7 +250,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
                   </td>
                   <td class="l muted">${teamCellHtml(e, x.teamId, x.team, x.teamLogo)}</td>
                   <td><b>${x.totalGoals}</b></td>
-                  <td class="small muted">${x.primaryScored}:${x.secondaryScored}</td>
+                  <td class="small muted" title="${e(x.primaryName)} забил ${x.primaryScored}, ${e(x.secondaryName)} забил ${x.secondaryScored}">${x.primaryScored} : ${x.secondaryScored}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -257,7 +261,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       <div class="panel" style="margin-bottom:0">
         <div class="adv-sec-head">
           <h3>🃏 Рейтинг «Джокеров»</h3>
-          <span class="small muted">Действия после выхода на замену</span>
+          <span class="small muted">Кто лучше всех усиливает игру после выхода на замену</span>
         </div>
         ${jokers.length ? `
         <div class="wrap">
@@ -267,12 +271,12 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
                 <th>#</th>
                 <th class="l">Игрок</th>
                 <th class="l">Клуб</th>
-                <th>Замен</th>
-                <th>Мин</th>
-                <th>Г</th>
-                <th>П</th>
-                <th>Г+П</th>
-                <th>Г+П/90</th>
+                <th title="Сколько раз выходил со скамейки">Замен</th>
+                <th title="Минут сыграно после выхода на замену">Мин</th>
+                <th title="Голы после выхода на замену">Г</th>
+                <th title="Голевые передачи после выхода на замену">П</th>
+                <th title="Гол + Пас после выхода на замену">Г+П</th>
+                <th title="Сколько голов+пасов набирает в пересчёте на полный 90-минутный матч">Г+П / 90</th>
               </tr>
             </thead>
             <tbody>
@@ -298,8 +302,8 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
     <!-- Вратари: Save% и сухая серия в минутах -->
     <div class="panel">
       <div class="adv-sec-head">
-        <h3>🧤 Вратари: процент отбитых ударов (Save %) и «сухие» серии в минутах</h3>
-        <span class="small muted">Сейвы / (Сейвы + Пропущено) · хронологический расчёт минут без пропущенных голов</span>
+        <h3>🧤 Надёжность вратарей: % отбитых ударов и минуты без голов</h3>
+        <span class="small muted">Какую долю ударов в створ тащит вратарь и сколько минут подряд держит ворота «сухими»</span>
       </div>
       ${goalkeepers.length ? `
       <div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div>
@@ -314,10 +318,10 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
               <th>Мин</th>
               <th>Сейвы</th>
               <th>Проп.</th>
-              <th>Save %</th>
-              <th>Лучшая сухая (мин)</th>
-              <th>Текущая сухая (мин)</th>
-              <th>Сухие матчи</th>
+              <th title="Процент отбитых ударов = Сейвы / (Сейвы + Пропущенные)">% отбитых (Save %)</th>
+              <th title="Самая длинная серия подряд без пропущенных мячей в минутах">Рекорд без голов</th>
+              <th title="Сколько минут вратарь не пропускает прямо сейчас (серия продолжается)">Сейчас без голов</th>
+              <th title="Матчи, в которых вратарь не пропустил ни одного гола">На ноль</th>
             </tr>
           </thead>
           <tbody>
