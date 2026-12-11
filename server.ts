@@ -14311,6 +14311,18 @@ function age(p, date) {
   return ageOn(p.born, date);
 }
 function roundLabel(f) {
+  if (f.comp === "cup" && (f.cupPath === "rpl_playoff" || String(f.cupStage || "").startsWith("rpl_playoff"))) {
+    const legNum = Number(f.leg || f.playoffLeg || (f.round === 202 || f.round === 212 || f.round === 222 || /ответн/i.test(String(f.label || "")) ? 2 : 1));
+    if (f.cupStage === "rpl_playoff_r16") {
+      return legNum === 2 ? "Путь РПЛ · 1/8 финала (Ответные матчи)" : "Путь РПЛ · 1/8 финала (1-е матчи)";
+    }
+    if (f.cupStage === "rpl_playoff_qf") {
+      return legNum === 2 ? "Путь РПЛ · 1/4 финала (Ответные матчи)" : "Путь РПЛ · 1/4 финала (1-е матчи)";
+    }
+    if (f.cupStage === "rpl_playoff_sf") {
+      return legNum === 2 ? "Финал Пути РПЛ (Ответный матч)" : "Финал Пути РПЛ (1-й матч)";
+    }
+  }
   if (f.label) return f.label;
   if (f.comp === "supercup") return "\u041C\u0430\u0442\u0447 \u0437\u0430 \u0421\u0443\u043F\u0435\u0440\u043A\u0443\u0431\u043E\u043A \u0420\u043E\u0441\u0441\u0438\u0438";
   if (f.comp === "cup") {
@@ -26239,9 +26251,10 @@ function advanceCup() {
           cupPath: "rpl_playoff",
           cupStage: "rpl_playoff_r16",
           tieId: tie.tieId,
+          tieName: tie.name,
           leg: 1,
           round: 201,
-          label: `${tie.name} (1-й матч)`,
+          label: "Путь РПЛ · 1/8 финала (1-е матчи)",
           date: leg1Date,
           time: idx % 2 === 0 ? "18:00" : "20:30",
           home: tie.b,
@@ -26261,9 +26274,10 @@ function advanceCup() {
           cupPath: "rpl_playoff",
           cupStage: "rpl_playoff_r16",
           tieId: tie.tieId,
+          tieName: tie.name,
           leg: 2,
           round: 202,
-          label: `${tie.name} (Ответный матч)`,
+          label: "Путь РПЛ · 1/8 финала (Ответные матчи)",
           date: leg2Date,
           time: idx % 2 === 0 ? "18:00" : "20:30",
           home: tie.a,
@@ -26349,9 +26363,10 @@ function advanceCup() {
         cupPath: "rpl_playoff",
         cupStage: "rpl_playoff_qf",
         tieId: `qf_${idx + 1}`,
+        tieName: tie.name,
         leg: 1,
         round: 211,
-        label: `${tie.name} (1-й матч)`,
+        label: "Путь РПЛ · 1/4 финала (1-е матчи)",
         date: qfLeg1Date,
         time: idx === 0 ? "18:00" : "20:30",
         home: tie.b,
@@ -26369,9 +26384,10 @@ function advanceCup() {
         cupPath: "rpl_playoff",
         cupStage: "rpl_playoff_qf",
         tieId: `qf_${idx + 1}`,
+        tieName: tie.name,
         leg: 2,
         round: 212,
-        label: `${tie.name} (Ответный матч)`,
+        label: "Путь РПЛ · 1/4 финала (Ответные матчи)",
         date: qfLeg2Date,
         time: idx === 0 ? "18:00" : "20:30",
         home: tie.a,

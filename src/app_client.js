@@ -5275,9 +5275,9 @@ async function pgFixtures(app, comp = 'rpl', round) {
   }
   let all = rawAll;
   if (comp === 'cup' && CUP_FX_FILTER === 'rpl') {
-    all = rawAll.filter(f => f.cupPath === 'rpl_group');
+    all = rawAll.filter(f => f.cupPath === 'rpl_group' || f.cupPath === 'rpl_playoff');
   } else if (comp === 'cup' && CUP_FX_FILTER === 'regions') {
-    all = rawAll.filter(f => f.cupPath === 'regions_qual');
+    all = rawAll.filter(f => f.cupPath === 'regions_qual' || f.cupPath === 'regions_playoff');
   }
 
   const rounds = [...new Set(all.map(f => f.label))];
