@@ -7773,7 +7773,7 @@ async function pgLeaders(app, reqTab) {
   </div>
   <div class="tabs" style="margin-bottom:16px">
     <button data-ltab="ind" class="${LD.tab === 'ind' ? 'on' : ''}">📊 Лидеры статистики</button>
-    <button data-ltab="analytics" class="${LD.tab === 'analytics' ? 'on' : ''}">📈 xPTS и Аналитика</button>
+    <button data-ltab="analytics" class="${LD.tab === 'analytics' ? 'on' : ''}">📈 Аналитика</button>
     <button data-ltab="var_esk" class="${LD.tab === 'var_esk' ? 'on' : ''}">📺 ВАР и ЭСК</button>
     <button data-ltab="attendance" class="${LD.tab === 'attendance' ? 'on' : ''}">🏟️ Посещаемость</button>
     <button data-ltab="records" class="${LD.tab === 'records' ? 'on' : ''}">🏆 Книга рекордов</button>

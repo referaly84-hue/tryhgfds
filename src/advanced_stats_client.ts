@@ -131,15 +131,12 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
 
   const maxLucky = [...xpts].filter((x) => x.m > 0).sort((a, b) => b.ptsDiff - a.ptsDiff)[0];
   const maxUnlucky = [...xpts].filter((x) => x.m > 0).sort((a, b) => a.ptsDiff - b.ptsDiff)[0];
-  const topDuo = duos[0];
-  const topJoker = jokers[0];
-  const bestStreakGk = [...goalkeepers].sort((a, b) => b.bestCleanStreakMin - a.bestCleanStreakMin)[0];
 
   host.innerHTML = `
   <div class="adv-stack">
     <div class="adv-hero">
       <div>
-        <h2>📈 Справедливая таблица (xPTS) и Аналитика · ${e(d.compName || helpers.compName(comp))}</h2>
+        <h2>📈 Аналитика · ${e(d.compName || helpers.compName(comp))}</h2>
         <div class="adv-hero-sub">
           Показывает, кто в турнире по качеству игры заслуживал больше очков, а кому повезло с реализацией. Ниже — самые опасные связки игроков, лучшие «джокеры» со скамейки и рейтинг надёжности вратарей.
         </div>
@@ -157,16 +154,6 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         <div class="adv-kpi-val" style="font-size:17px">${maxUnlucky ? e(maxUnlucky.team) : "—"}</div>
         <div class="adv-kpi-sub">${maxUnlucky ? `Набрали ${maxUnlucky.pts} очков, хотя по игре заслуживали ${maxUnlucky.xPts.toFixed(2)} (${fmtSigned(maxUnlucky.ptsDiff, 2)})` : "Нет данных"}</div>
       </div>
-      <div class="adv-kpi">
-        <div class="adv-kpi-lbl">🤝 Лучшая связка «Пас → Гол»</div>
-        <div class="adv-kpi-val" style="font-size:16px">${topDuo ? `${e(topDuo.primaryName)} + ${e(topDuo.secondaryName)}` : "—"}</div>
-        <div class="adv-kpi-sub">${topDuo ? `${topDuo.totalGoals} совместных голов (${e(topDuo.team)})` : "Пока нет голевых связок"}</div>
-      </div>
-      <div class="adv-kpi">
-        <div class="adv-kpi-lbl">${topJoker ? "🃏 Лучший запасной (джокер)" : "🧤 Рекорд вратаря без голов"}</div>
-        <div class="adv-kpi-val" style="font-size:16px">${topJoker ? `${e(topJoker.name)} (${topJoker.subGa} Г+П)` : bestStreakGk ? `${e(bestStreakGk.name)}` : "—"}</div>
-        <div class="adv-kpi-sub">${bestStreakGk ? `Макс. серия без голов: ${bestStreakGk.bestCleanStreakMin} мин (${e(bestStreakGk.name)})` : "Нет данных"}</div>
-      </div>
     </div>
 
     <!-- Таблица ожидаемых очков (xPTS) -->
@@ -181,14 +168,14 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         <table class="adv-num">
           <thead>
             <tr>
-              <th title="Место команды по качеству созданных моментов">По игре</th>
+              <th title="Позиция в таблице по качеству созданных моментов">#</th>
               <th class="l">Команда</th>
               <th title="Сыгранные матчи">Матчи</th>
               <th title="Настоящие очки команды в таблице">Реал. очки</th>
               <th title="Ожидаемые очки — сколько очков команда заслужила по опасности ударов (xG)">Ожид. очки (xPTS)</th>
               <th title="Разница между реальными и ожидаемыми очками">Перебор / Недобор</th>
               <th title="Текущее место в реальной таблице">Реал. место</th>
-              <th title="Разница между местом по игре и реальным местом">+ / − мест</th>
+              <th title="Какое место команда должна занимать по качеству игры (xPTS)">Должна занимать</th>
               <th title="Сколько голов команда должна была забить по качеству своих ударов">Моменты в атаке (xG)</th>
               <th title="Сколько голов соперники должны были забить в ворота этой команды">Моменты у своих ворот (xGA)</th>
               <th title="Разница моментов: xG минус xGA">Баланс моментов</th>
@@ -204,7 +191,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
                 <td><b style="color:var(--green)">${Number(r.xPts).toFixed(2)}</b></td>
                 <td>${deltaBadgeHtml(r.ptsDiff, 2)}</td>
                 <td class="muted">${r.actualPos}-е</td>
-                <td>${r.m > 0 ? deltaBadgeHtml(r.posDiff, 0) : "—"}</td>
+                <td>${r.m > 0 ? `<b style="color:var(--deep)">${r.xPos}-е место</b>` : "—"}</td>
                 <td>${Number(r.xg).toFixed(2)}</td>
                 <td>${Number(r.xga).toFixed(2)}</td>
                 <td>${fmtSigned(r.xgd, 2)}</td>
@@ -217,7 +204,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         <b style="color:var(--ink)">Как читать эту таблицу:</b><br>
         • <b>Ожид. очки (xPTS)</b> — сколько очков команда заслуживала набрать исходя из опасности ударов в каждом матче (xG).<br>
         • <b>Перебор / Недобор</b>: <span style="color:#166534;font-weight:700">зелёный «+»</span> значит команда выжала больше очков, чем наиграла (отличная реализация или везение); <span style="color:#991b1b;font-weight:700">красный «−»</span> значит команда теряет очки там, где по игре должна была выигрывать.<br>
-        • <b>+ / − мест</b> — насколько реальное место в таблице выше (<span style="color:#166534;font-weight:600">+</span>) или ниже (<span style="color:#991b1b;font-weight:600">−</span>) справедливого.<br>
+        • <b>Должна занимать</b> — конкретное место в таблице, которое команда заслуживает по качеству игры (xPTS).<br>
         • <b>Моменты в атаке (xG)</b> и <b>у своих ворот (xGA)</b> показывают остроту моментов команды и её соперников.
       </div>` : `<div class="empty">Нет завершённых матчей для расчёта ожидаемых очков.</div>`}
     </div>
