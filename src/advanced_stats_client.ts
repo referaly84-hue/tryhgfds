@@ -140,9 +140,6 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
   const penaltyGoalkeepersRaw = (Array.isArray(d.penaltyGoalkeepers) ? d.penaltyGoalkeepers : []).map((g: any, idx: number) => ({ ...g, _rank: idx + 1 }));
   const goalkeepersRaw = (Array.isArray(d.goalkeepers) ? d.goalkeepers : []).map((g: any, idx: number) => ({ ...g, _rank: idx + 1 }));
 
-  const maxLucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => b.ptsDiff - a.ptsDiff)[0];
-  const maxUnlucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => a.ptsDiff - b.ptsDiff)[0];
-
   type SortTableKey = keyof typeof STATE.analyticsSort;
   const DEFAULT_ASC_KEYS = new Set(["_rank", "xPos", "actualPos", "team", "name", "conceded", "xl", "l", "ga"]);
 
@@ -184,19 +181,6 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
 
     host.innerHTML = `
   <div class="adv-stack">
-    <div class="adv-kpi-row">
-      <div class="adv-kpi">
-        <div class="adv-kpi-lbl">🍀 Повезло больше всех</div>
-        <div class="adv-kpi-val" style="font-size:17px">${maxLucky ? e(maxLucky.team) : "—"}</div>
-        <div class="adv-kpi-sub">${maxLucky ? `Набрали ${maxLucky.pts} очков, хотя по моментам наиграли на ${Math.round(maxLucky.xPts)} (${fmtSigned(maxLucky.ptsDiff, 0)})` : "Нет данных"}</div>
-      </div>
-      <div class="adv-kpi">
-        <div class="adv-kpi-lbl">😤 Недобор очков</div>
-        <div class="adv-kpi-val" style="font-size:17px">${maxUnlucky ? e(maxUnlucky.team) : "—"}</div>
-        <div class="adv-kpi-sub">${maxUnlucky ? `Набрали ${maxUnlucky.pts} очков, хотя по игре заслуживали ${Math.round(maxUnlucky.xPts)} (${fmtSigned(maxUnlucky.ptsDiff, 0)})` : "Нет данных"}</div>
-      </div>
-    </div>
-
     <!-- Таблица ожидаемых очков (xPTS) / Обычная таблица -->
     <div class="panel">
       <div class="adv-sec-head">
