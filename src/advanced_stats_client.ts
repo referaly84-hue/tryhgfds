@@ -214,11 +214,11 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
     <div class="panel">
       <div class="adv-sec-head">
         <div>
-          <h3>${STATE.xptsViewMode === "real" ? "🏆 Обычная таблица и сравнение с xPTS" : "⚖️ Таблица ожидаемых очков (xPTS)"} · ${e(d.compName || comp)}</h3>
-          <span class="small muted">${STATE.xptsViewMode === "real" ? "Реальная турнирная таблица с показателем ожидаемых очков (xPTS)" : "На каком месте должна быть команда, если бы матчи заканчивались строго по голевым моментам"}</span>
+          <h3>${STATE.xptsViewMode === "real" ? "🏆 Обычная таблица по ожидаемым моментам" : "⚖️ Подробная таблица ожидаемых очков (xPTS)"} · ${e(d.compName || comp)}</h3>
+          <span class="small muted">${STATE.xptsViewMode === "real" ? "Команды расставлены по ожидаемым очкам (xPTS), справа — реальные очки и место" : "На каком месте должна быть команда, если бы матчи заканчивались строго по голевым моментам"}</span>
         </div>
         <div class="tabs time-mode-tabs" style="margin:0">
-          <button type="button" class="${STATE.xptsViewMode === "xpts" ? "on" : ""}" data-xpts-mode="xpts">⚖️ По ожидаемым очкам (xPTS)</button>
+          <button type="button" class="${STATE.xptsViewMode === "xpts" ? "on" : ""}" data-xpts-mode="xpts">⚖️ Подробно (xPTS)</button>
           <button type="button" class="${STATE.xptsViewMode === "real" ? "on" : ""}" data-xpts-mode="real">🏆 Обычная таблица</button>
         </div>
       </div>
@@ -229,19 +229,17 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
           <thead>
             ${STATE.xptsViewMode === "real" ? `
             <tr>
-              ${thSort("xpts", "actualPos", "#", { title: "Текущее место в реальной таблице" })}
+              ${thSort("xpts", "xPos", "#", { title: "Место, которое команда должна занимать по ожидаемым очкам (xPTS)" })}
               ${thSort("xpts", "team", "Команда", { left: true })}
               ${thSort("xpts", "m", "И", { title: "Сыгранные матчи" })}
-              ${thSort("xpts", "w", "В", { title: "Победы" })}
-              ${thSort("xpts", "d", "Н", { title: "Ничьи" })}
-              ${thSort("xpts", "l", "П", { title: "Поражения" })}
-              ${thSort("xpts", "gf", "Заб.", { title: "Забитые мячи" })}
-              ${thSort("xpts", "ga", "Проп.", { title: "Пропущенные мячи" })}
-              ${thSort("xpts", "gd", "РМ", { title: "Разница мячей" })}
-              ${thSort("xpts", "pts", "Очки", { title: "Реальные очки команды" })}
-              ${thSort("xpts", "xPts", "Ожид. очки (xPTS)", { title: "Ожидаемые целые очки по моментам (xG)" })}
-              ${thSort("xpts", "ptsDiff", "Перебор / Недобор", { title: "Разница между реальными и ожидаемыми очками" })}
-              ${thSort("xpts", "xPos", "Должна занимать", { title: "Какое место команда должна занимать по xPTS" })}
+              ${thSort("xpts", "xw", "В", { title: "Ожидаемые победы (перевес по xG ≥ 0.2)" })}
+              ${thSort("xpts", "xd", "Н", { title: "Ожидаемые ничьи (разница по xG < 0.2)" })}
+              ${thSort("xpts", "xl", "П", { title: "Ожидаемые поражения (уступили по xG ≥ 0.2)" })}
+              ${thSort("xpts", "xg", "xG", { title: "Ожидаемые забитые голы" })}
+              ${thSort("xpts", "xga", "xGA", { title: "Ожидаемые пропущенные голы" })}
+              ${thSort("xpts", "xgd", "±xG", { title: "Разница ожидаемых голов (xG − xGA)" })}
+              ${thSort("xpts", "xPts", "Ожид. очки", { title: "Ожидаемые целые очки (3 / 1 / 0 за матч по xG)" })}
+              ${thSort("xpts", "pts", "Реал. очки и место", { title: "Сколько у команды реальных очков и какое место она занимает на самом деле" })}
             </tr>` : `
             <tr>
               ${thSort("xpts", "xPos", "#", { title: "Позиция в таблице по качеству созданных моментов" })}
@@ -263,19 +261,17 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
           <tbody>
             ${xpts.map((r: any, idx: number) => STATE.xptsViewMode === "real" ? `
               <tr>
-                <td><span class="pos">${r.actualPos || idx + 1}</span></td>
+                <td><span class="pos">${r.xPos || idx + 1}</span></td>
                 <td class="l">${teamCellHtml(e, r.tid, r.team, r.teamLogo)}</td>
                 <td>${r.m}</td>
-                <td>${r.w ?? 0}</td>
-                <td>${r.d ?? 0}</td>
-                <td>${r.l ?? 0}</td>
-                <td>${r.gf ?? 0}</td>
-                <td>${r.ga ?? 0}</td>
-                <td>${fmtSigned(r.gd ?? 0, 0)}</td>
-                <td><b>${r.pts}</b></td>
+                <td>${r.xw ?? 0}</td>
+                <td>${r.xd ?? 0}</td>
+                <td>${r.xl ?? 0}</td>
+                <td>${Number(r.xg).toFixed(2)}</td>
+                <td>${Number(r.xga).toFixed(2)}</td>
+                <td>${fmtSigned(r.xgd, 2)}</td>
                 <td><b style="color:var(--green)">${Math.round(Number(r.xPts || 0))}</b></td>
-                <td>${deltaBadgeHtml(r.ptsDiff, 0)}</td>
-                <td>${r.m > 0 ? `<b style="color:var(--deep)">${r.xPos}-е место</b>` : "—"}</td>
+                <td><b>${r.pts}</b> <span class="muted small">(${r.actualPos}-е место)</span></td>
               </tr>` : `
               <tr>
                 <td><span class="pos">${idx + 1}</span></td>
@@ -299,9 +295,11 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;color:var(--muted);line-height:1.55">
         <b style="color:var(--ink)">Как читать эту таблицу:</b><br>
         • <b>Ожид. очки (xPTS)</b> — целые очки, которые команда заслуживала набрать по моментам (xG): <b>3</b> — за перевес по xG, <b>1</b> — при равной игре, <b>0</b> — если соперник создал больше моментов.<br>
-        • <b>Перебор / Недобор</b>: <span style="color:#166534;font-weight:700">зелёный «+»</span> значит команда выжала больше очков, чем наиграла (отличная реализация или везение); <span style="color:#991b1b;font-weight:700">красный «−»</span> значит команда теряет очки там, где по игре должна была выигрывать.<br>
+        ${STATE.xptsViewMode === "real"
+          ? `• Команды отсортированы сверху вниз по <b>ожидаемым очкам</b> (где должны находиться по качеству моментов), а в последнем столбце указаны реальные очки и фактическое место в таблице.`
+          : `• <b>Перебор / Недобор</b>: <span style="color:#166534;font-weight:700">зелёный «+»</span> значит команда выжала больше очков, чем наиграла (отличная реализация или везение); <span style="color:#991b1b;font-weight:700">красный «−»</span> значит команда теряет очки там, где по игре должна была выигрывать.<br>
         • <b>Должна занимать</b> — конкретное место в таблице, которое команда заслуживает по качеству игры (xPTS).<br>
-        • <b>Моменты в атаке (xG)</b> и <b>у своих ворот (xGA)</b> показывают остроту моментов команды и её соперников.
+        • <b>Моменты в атаке (xG)</b> и <b>у своих ворот (xGA)</b> показывают остроту моментов команды и её соперников.`}
       </div>` : `<div class="empty">Нет завершённых матчей для расчёта ожидаемых очков.</div>`}
     </div>
 
@@ -440,7 +438,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         if (STATE.xptsViewMode === mode) return;
         STATE.xptsViewMode = mode;
         STATE.analyticsSort.xpts = {
-          key: mode === "real" ? "actualPos" : "xPos",
+          key: "xPos",
           dir: "asc",
         };
         draw();
