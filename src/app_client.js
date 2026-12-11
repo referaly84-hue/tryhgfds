@@ -7916,15 +7916,15 @@ async function pgLeaders(app, reqTab) {
   </div>
   <div class="tabs" style="margin-bottom:16px">
     <button data-ltab="ind" class="${LD.tab === 'ind' ? 'on' : ''}">📊 Лидеры статистики</button>
+    <button data-ltab="round" class="${LD.tab === 'round' ? 'on' : ''}">⭐ Сборная тура</button>
+    <button data-ltab="month" class="${LD.tab === 'month' ? 'on' : ''}">🏆 Сборная месяца</button>
     <button data-ltab="analytics" class="${LD.tab === 'analytics' ? 'on' : ''}">📈 Аналитика</button>
     <button data-ltab="var_esk" class="${LD.tab === 'var_esk' ? 'on' : ''}">📺 ВАР и ЭСК</button>
     <button data-ltab="attendance" class="${LD.tab === 'attendance' ? 'on' : ''}">🏟️ Посещаемость</button>
-    <button data-ltab="records" class="${LD.tab === 'records' ? 'on' : ''}">🏆 Книга рекордов</button>
-    <button data-ltab="round" class="${LD.tab === 'round' ? 'on' : ''}">⭐ Сборная тура</button>
-    <button data-ltab="month" class="${LD.tab === 'month' ? 'on' : ''}">🏆 Сборная месяца</button>
     <button data-ltab="peoples" class="${LD.tab === 'peoples' ? 'on' : ''}">🔥 Народный рейтинг</button>
     <button data-ltab="fairplay" class="${LD.tab === 'fairplay' ? 'on' : ''}">🌿 Фэйр-плей</button>
     <button data-ltab="season" class="${LD.tab === 'season' ? 'on' : ''}">🎖️ Итоги сезона</button>
+    <button data-ltab="records" class="${LD.tab === 'records' ? 'on' : ''}">🏆 Книга рекордов</button>
   </div>
   ${tabContent}`;
 
