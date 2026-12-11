@@ -467,15 +467,6 @@ async function renderVarEskTab(host: HTMLElement, comp: string, helpers: AdvStat
 
   host.innerHTML = `
   <div class="adv-stack">
-    <div class="adv-hero">
-      <div>
-        <h2>📺 Баланс ВАР и ЭСК РФС · ${e(d.compName || helpers.compName(comp))}</h2>
-        <div class="adv-hero-sub">
-          Сводный учёт вмешательств видеоассистентов (ВАР+ в пользу / ВАР− против), судейских ошибок из протоколов матчей и вердиктов ЭСК РФС в выбранном турнире.
-        </div>
-      </div>
-    </div>
-
     <div class="adv-kpi-row">
       <div class="adv-kpi">
         <div class="adv-kpi-lbl">📺 Эпизодов ВАР</div>
@@ -608,15 +599,6 @@ async function renderAttendanceTab(host: HTMLElement, comp: string, helpers: Adv
 
   host.innerHTML = `
   <div class="adv-stack">
-    <div class="adv-hero">
-      <div>
-        <h2>🏟️ Посещаемость и заполняемость трибун · ${e(d.compName || helpers.compName(comp))}</h2>
-        <div class="adv-hero-sub">
-          Официальная посещаемость арен, процент заполняемости трибун, гостевые сектора и самые аншлаговые матчи выбранного турнира.
-        </div>
-      </div>
-    </div>
-
     <div class="adv-kpi-row">
       <div class="adv-kpi">
         <div class="adv-kpi-lbl">🎟️ Всего зрителей</div>
@@ -850,17 +832,9 @@ async function renderRecordsTab(host: HTMLElement, comp: string, helpers: AdvSta
 
   host.innerHTML = `
   <div class="adv-stack">
-    <div class="adv-hero">
-      <div>
-        <h2>🏆 Книга рекордов ${STATE.recScope === "all" ? "всей истории" : `сезона ${e(d.season || "")}`} · ${e(d.compName || helpers.compName(comp))}</h2>
-        <div class="adv-hero-sub">
-          Исторические и сезонные достижения по ${fmtNum(d.matchesScanned)} завершённым матчам выбранного турнира: самые быстрые и поздние голы, разгромы, голевые туры и рекордные серии команд.
-        </div>
-      </div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">
-        <button type="button" class="btn sm ${STATE.recScope === "season" ? "" : "alt"}" data-rec-scope="season">📅 Текущий сезон</button>
-        <button type="button" class="btn sm ${STATE.recScope === "all" ? "" : "alt"}" data-rec-scope="all">♾️ Вся история</button>
-      </div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <button type="button" class="btn sm ${STATE.recScope === "season" ? "" : "alt"}" data-rec-scope="season">📅 Текущий сезон</button>
+      <button type="button" class="btn sm ${STATE.recScope === "all" ? "" : "alt"}" data-rec-scope="all">♾️ Вся история</button>
     </div>
 
     <div class="adv-rec-grid">
