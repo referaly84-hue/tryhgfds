@@ -371,6 +371,9 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
         w: number;
         d: number;
         l: number;
+        xw: number;
+        xd: number;
+        xl: number;
         gf: number;
         ga: number;
         pts: number;
@@ -395,6 +398,9 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
             w: 0,
             d: 0,
             l: 0,
+            xw: 0,
+            xd: 0,
+            xl: 0,
             gf: 0,
             ga: 0,
             pts: 0,
@@ -437,6 +443,9 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
           hRow.xga += hasXg ? Number(stAway.xg || 0) : ag;
           if (hasXg) hRow.hasXgMatches += 1;
           hRow.xPts += ep.homeXPts;
+          if (ep.homeXPts === 3) hRow.xw += 1;
+          else if (ep.homeXPts === 1) hRow.xd += 1;
+          else hRow.xl += 1;
           hRow.pWinSum += ep.pHomeWin;
           hRow.pDrawSum += ep.pDraw;
           hRow.pLossSum += ep.pAwayWin;
@@ -452,6 +461,9 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
           aRow.xga += hasXg ? Number(stHome.xg || 0) : hg;
           if (hasXg) aRow.hasXgMatches += 1;
           aRow.xPts += ep.awayXPts;
+          if (ep.awayXPts === 3) aRow.xw += 1;
+          else if (ep.awayXPts === 1) aRow.xd += 1;
+          else aRow.xl += 1;
           aRow.pWinSum += ep.pAwayWin;
           aRow.pDrawSum += ep.pDraw;
           aRow.pLossSum += ep.pHomeWin;

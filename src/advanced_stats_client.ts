@@ -23,6 +23,7 @@ export interface AdvStatsHelpers {
 const STATE = {
   attTopMode: "abs" as "abs" | "pct",
   recScope: "season" as "season" | "all",
+  xptsViewMode: "xpts" as "xpts" | "real",
   analyticsSort: {
     xpts: { key: "xPos", dir: "asc" as "asc" | "desc" },
     duos: { key: "_rank", dir: "asc" as "asc" | "desc" },
@@ -147,7 +148,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
   const maxUnlucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => a.ptsDiff - b.ptsDiff)[0];
 
   type SortTableKey = keyof typeof STATE.analyticsSort;
-  const DEFAULT_ASC_KEYS = new Set(["_rank", "xPos", "actualPos", "team", "pairName", "name", "conceded"]);
+  const DEFAULT_ASC_KEYS = new Set(["_rank", "xPos", "actualPos", "team", "pairName", "name", "conceded", "xl", "l", "ga"]);
 
   const sortRows = <T extends Record<string, any>>(rows: T[], table: SortTableKey): T[] => {
     const cfg = STATE.analyticsSort[table];
@@ -209,47 +210,89 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       </div>
     </div>
 
-    <!-- Таблица ожидаемых очков (xPTS) -->
+    <!-- Таблица ожидаемых очков (xPTS) / Обычная таблица -->
     <div class="panel">
       <div class="adv-sec-head">
-        <h3>⚖️ Таблица ожидаемых очков (xPTS) · ${e(d.compName || comp)}</h3>
-        <span class="small muted">На каком месте должна быть команда, если бы матчи заканчивались строго по голевым моментам</span>
+        <div>
+          <h3>${STATE.xptsViewMode === "real" ? "🏆 Обычная таблица и сравнение с xPTS" : "⚖️ Таблица ожидаемых очков (xPTS)"} · ${e(d.compName || comp)}</h3>
+          <span class="small muted">${STATE.xptsViewMode === "real" ? "Реальная турнирная таблица с показателем ожидаемых очков (xPTS)" : "На каком месте должна быть команда, если бы матчи заканчивались строго по голевым моментам"}</span>
+        </div>
+        <div class="tabs time-mode-tabs" style="margin:0">
+          <button type="button" class="${STATE.xptsViewMode === "xpts" ? "on" : ""}" data-xpts-mode="xpts">⚖️ По ожидаемым очкам (xPTS)</button>
+          <button type="button" class="${STATE.xptsViewMode === "real" ? "on" : ""}" data-xpts-mode="real">🏆 Обычная таблица</button>
+        </div>
       </div>
       ${xpts.length && xpts.some((x: any) => x.m > 0) ? `
       <div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div>
       <div class="wrap">
         <table class="adv-num">
           <thead>
+            ${STATE.xptsViewMode === "real" ? `
+            <tr>
+              ${thSort("xpts", "actualPos", "#", { title: "Текущее место в реальной таблице" })}
+              ${thSort("xpts", "team", "Команда", { left: true })}
+              ${thSort("xpts", "m", "И", { title: "Сыгранные матчи" })}
+              ${thSort("xpts", "w", "В", { title: "Победы" })}
+              ${thSort("xpts", "d", "Н", { title: "Ничьи" })}
+              ${thSort("xpts", "l", "П", { title: "Поражения" })}
+              ${thSort("xpts", "gf", "Заб.", { title: "Забитые мячи" })}
+              ${thSort("xpts", "ga", "Проп.", { title: "Пропущенные мячи" })}
+              ${thSort("xpts", "gd", "РМ", { title: "Разница мячей" })}
+              ${thSort("xpts", "pts", "Очки", { title: "Реальные очки команды" })}
+              ${thSort("xpts", "xPts", "Ожид. очки (xPTS)", { title: "Ожидаемые целые очки по моментам (xG)" })}
+              ${thSort("xpts", "ptsDiff", "Перебор / Недобор", { title: "Разница между реальными и ожидаемыми очками" })}
+              ${thSort("xpts", "xPos", "Должна занимать", { title: "Какое место команда должна занимать по xPTS" })}
+            </tr>` : `
             <tr>
               ${thSort("xpts", "xPos", "#", { title: "Позиция в таблице по качеству созданных моментов" })}
               ${thSort("xpts", "team", "Команда", { left: true })}
-              ${thSort("xpts", "m", "Матчи", { title: "Сыгранные матчи" })}
-              ${thSort("xpts", "pts", "Реал. очки", { title: "Настоящие очки команды в таблице" })}
+              ${thSort("xpts", "m", "И", { title: "Сыгранные матчи" })}
+              ${thSort("xpts", "xw", "В", { title: "Ожидаемые победы (перевес по xG ≥ 0.2)" })}
+              ${thSort("xpts", "xd", "Н", { title: "Ожидаемые ничьи (разница по xG < 0.2)" })}
+              ${thSort("xpts", "xl", "П", { title: "Ожидаемые поражения (уступили по xG ≥ 0.2)" })}
               ${thSort("xpts", "xPts", "Ожид. очки (xPTS)", { title: "Ожидаемые очки — сколько очков команда заслужила по опасности ударов (xG)" })}
+              ${thSort("xpts", "pts", "Реал. очки", { title: "Настоящие очки команды в таблице" })}
               ${thSort("xpts", "ptsDiff", "Перебор / Недобор", { title: "Разница между реальными и ожидаемыми очками" })}
               ${thSort("xpts", "actualPos", "Реал. место", { title: "Текущее место в реальной таблице" })}
               ${thSort("xpts", "xPos", "Должна занимать", { title: "Какое место команда должна занимать по качеству игры (xPTS)" })}
               ${thSort("xpts", "xg", "Моменты в атаке (xG)", { title: "Сколько голов команда должна была забить по качеству своих ударов" })}
               ${thSort("xpts", "xga", "Моменты у своих ворот (xGA)", { title: "Сколько голов соперники должны были забить в ворота этой команды" })}
               ${thSort("xpts", "xgd", "Баланс моментов", { title: "Разница моментов: xG минус xGA" })}
-            </tr>
+            </tr>`}
           </thead>
           <tbody>
-            ${xpts.map((r: any, idx: number) => `
+            ${xpts.map((r: any, idx: number) => STATE.xptsViewMode === "real" ? `
+              <tr>
+                <td><span class="pos">${r.actualPos || idx + 1}</span></td>
+                <td class="l">${teamCellHtml(e, r.tid, r.team, r.teamLogo)}</td>
+                <td>${r.m}</td>
+                <td>${r.w ?? 0}</td>
+                <td>${r.d ?? 0}</td>
+                <td>${r.l ?? 0}</td>
+                <td>${r.gf ?? 0}</td>
+                <td>${r.ga ?? 0}</td>
+                <td>${fmtSigned(r.gd ?? 0, 0)}</td>
+                <td><b>${r.pts}</b></td>
+                <td><b style="color:var(--green)">${Math.round(Number(r.xPts || 0))}</b></td>
+                <td>${deltaBadgeHtml(r.ptsDiff, 0)}</td>
+                <td>${r.m > 0 ? `<b style="color:var(--deep)">${r.xPos}-е место</b>` : "—"}</td>
+              </tr>` : `
               <tr>
                 <td><span class="pos">${idx + 1}</span></td>
                 <td class="l">${teamCellHtml(e, r.tid, r.team, r.teamLogo)}</td>
                 <td>${r.m}</td>
-                <td><b>${r.pts}</b></td>
+                <td>${r.xw ?? 0}</td>
+                <td>${r.xd ?? 0}</td>
+                <td>${r.xl ?? 0}</td>
                 <td><b style="color:var(--green)">${Math.round(Number(r.xPts || 0))}</b></td>
+                <td><b>${r.pts}</b></td>
                 <td>${deltaBadgeHtml(r.ptsDiff, 0)}</td>
                 <td class="muted">${r.actualPos}-е</td>
                 <td>${r.m > 0 ? `<b style="color:var(--deep)">${r.xPos}-е место</b>` : "—"}</td>
                 <td>${Number(r.xg).toFixed(2)}</td>
                 <td>${Number(r.xga).toFixed(2)}</td>
                 <td>${fmtSigned(r.xgd, 2)}</td>
-              </tr>
-            `).join("")}
+              </tr>`).join("")}
           </tbody>
         </table>
       </div>
@@ -390,6 +433,19 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       </div>` : `<div class="empty">Вратарская статистика появится после первых сыгранных матчей.</div>`}
     </div>
   </div>`;
+
+    host.querySelectorAll("[data-xpts-mode]").forEach((btn) => {
+      (btn as HTMLElement).onclick = () => {
+        const mode = (btn as HTMLElement).getAttribute("data-xpts-mode") === "real" ? "real" : "xpts";
+        if (STATE.xptsViewMode === mode) return;
+        STATE.xptsViewMode = mode;
+        STATE.analyticsSort.xpts = {
+          key: mode === "real" ? "actualPos" : "xPos",
+          dir: "asc",
+        };
+        draw();
+      };
+    });
 
     host.querySelectorAll("[data-adv-table][data-adv-key]").forEach((th) => {
       (th as HTMLElement).onclick = () => {
