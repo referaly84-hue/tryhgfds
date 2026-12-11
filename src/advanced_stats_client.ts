@@ -23,6 +23,12 @@ export interface AdvStatsHelpers {
 const STATE = {
   attTopMode: "abs" as "abs" | "pct",
   recScope: "season" as "season" | "all",
+  analyticsSort: {
+    xpts: { key: "xPos", dir: "asc" as "asc" | "desc" },
+    duos: { key: "_rank", dir: "asc" as "asc" | "desc" },
+    jokers: { key: "_rank", dir: "asc" as "asc" | "desc" },
+    gk: { key: "_rank", dir: "asc" as "asc" | "desc" },
+  },
 };
 
 function ensureAdvStatsStyles() {
@@ -75,6 +81,10 @@ function ensureAdvStatsStyles() {
     .adv-click{cursor:pointer;font-weight:600;color:var(--ink)}
     .adv-click:hover{color:var(--green);text-decoration:underline}
     .adv-num{font-variant-numeric:tabular-nums}
+    .adv-th-sort{cursor:pointer;user-select:none;transition:background .12s,color .12s}
+    .adv-th-sort:hover{background:rgba(13,123,81,.08);color:var(--deep)}
+    .adv-th-sort.is-active{color:var(--green);font-weight:800}
+    .adv-sort-arrow{font-size:10px;margin-left:3px;opacity:.85}
   `;
 }
 
@@ -124,21 +134,64 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
     renderTabError(host, e, err, () => { void renderAnalyticsTab(host, comp, helpers); });
     return;
   }
-  const xpts = Array.isArray(d.xptsTable) ? d.xptsTable : [];
-  const duos = Array.isArray(d.duos) ? d.duos : [];
-  const jokers = Array.isArray(d.jokers) ? d.jokers : [];
-  const goalkeepers = Array.isArray(d.goalkeepers) ? d.goalkeepers : [];
+  const xptsRaw = (Array.isArray(d.xptsTable) ? d.xptsTable : []).map((r: any, idx: number) => ({ ...r, _rank: idx + 1 }));
+  const duosRaw = (Array.isArray(d.duos) ? d.duos : []).map((x: any, idx: number) => ({
+    ...x,
+    _rank: idx + 1,
+    pairName: `${x.primaryName || ""} + ${x.secondaryName || ""}`.trim(),
+  }));
+  const jokersRaw = (Array.isArray(d.jokers) ? d.jokers : []).map((j: any, idx: number) => ({ ...j, _rank: idx + 1 }));
+  const goalkeepersRaw = (Array.isArray(d.goalkeepers) ? d.goalkeepers : []).map((g: any, idx: number) => ({ ...g, _rank: idx + 1 }));
 
-  const maxLucky = [...xpts].filter((x) => x.m > 0).sort((a, b) => b.ptsDiff - a.ptsDiff)[0];
-  const maxUnlucky = [...xpts].filter((x) => x.m > 0).sort((a, b) => a.ptsDiff - b.ptsDiff)[0];
+  const maxLucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => b.ptsDiff - a.ptsDiff)[0];
+  const maxUnlucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => a.ptsDiff - b.ptsDiff)[0];
 
-  host.innerHTML = `
+  type SortTableKey = keyof typeof STATE.analyticsSort;
+  const DEFAULT_ASC_KEYS = new Set(["_rank", "xPos", "actualPos", "team", "pairName", "name", "conceded"]);
+
+  const sortRows = <T extends Record<string, any>>(rows: T[], table: SortTableKey): T[] => {
+    const cfg = STATE.analyticsSort[table];
+    const key = cfg.key;
+    const mul = cfg.dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const va = a[key];
+      const vb = b[key];
+      if (va == null && vb == null) return (a._rank || 0) - (b._rank || 0);
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (typeof va === "string" || typeof vb === "string") {
+        const cmp = String(va).localeCompare(String(vb), "ru");
+        if (cmp !== 0) return cmp * mul;
+      } else {
+        const cmp = Number(va) - Number(vb);
+        if (cmp !== 0) return cmp * mul;
+      }
+      return (a._rank || 0) - (b._rank || 0);
+    });
+  };
+
+  const thSort = (table: SortTableKey, key: string, label: string, opts: { left?: boolean; title?: string } = {}) => {
+    const cfg = STATE.analyticsSort[table];
+    const active = cfg.key === key;
+    const arrow = active ? `<span class="adv-sort-arrow">${cfg.dir === "asc" ? "▴" : "▾"}</span>` : "";
+    const cls = ["adv-th-sort", opts.left ? "l" : "", active ? "is-active" : ""].filter(Boolean).join(" ");
+    const tip = opts.title ? `${opts.title} (нажмите для сортировки)` : "Нажмите для сортировки по этому столбцу";
+    return `<th class="${cls}" data-adv-table="${table}" data-adv-key="${key}" title="${e(tip)}">${label}${arrow}</th>`;
+  };
+
+  const draw = () => {
+    const xpts = sortRows(xptsRaw, "xpts");
+    const duos = sortRows(duosRaw, "duos").slice(0, 20);
+    const jokers = sortRows(jokersRaw, "jokers").slice(0, 20);
+    const goalkeepers = sortRows(goalkeepersRaw, "gk").slice(0, 30);
+
+    host.innerHTML = `
   <div class="adv-stack">
     <div class="adv-hero">
       <div>
         <h2>📈 Аналитика · ${e(d.compName || helpers.compName(comp))}</h2>
         <div class="adv-hero-sub">
-          Показывает, кто в турнире по качеству игры заслуживал больше очков, а кому повезло с реализацией. Ниже — самые опасные связки игроков, лучшие «джокеры» со скамейки и рейтинг надёжности вратарей.
+          Показывает, кто в турнире по качеству игры заслуживал больше очков, а кому повезло с реализацией. Ниже — самые опасные связки игроков, лучшие «джокеры» со скамейки и рейтинг надёжности вратарей. Нажмите на заголовок любого столбца для сортировки.
         </div>
       </div>
     </div>
@@ -168,23 +221,23 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         <table class="adv-num">
           <thead>
             <tr>
-              <th title="Позиция в таблице по качеству созданных моментов">#</th>
-              <th class="l">Команда</th>
-              <th title="Сыгранные матчи">Матчи</th>
-              <th title="Настоящие очки команды в таблице">Реал. очки</th>
-              <th title="Ожидаемые очки — сколько очков команда заслужила по опасности ударов (xG)">Ожид. очки (xPTS)</th>
-              <th title="Разница между реальными и ожидаемыми очками">Перебор / Недобор</th>
-              <th title="Текущее место в реальной таблице">Реал. место</th>
-              <th title="Какое место команда должна занимать по качеству игры (xPTS)">Должна занимать</th>
-              <th title="Сколько голов команда должна была забить по качеству своих ударов">Моменты в атаке (xG)</th>
-              <th title="Сколько голов соперники должны были забить в ворота этой команды">Моменты у своих ворот (xGA)</th>
-              <th title="Разница моментов: xG минус xGA">Баланс моментов</th>
+              ${thSort("xpts", "xPos", "#", { title: "Позиция в таблице по качеству созданных моментов" })}
+              ${thSort("xpts", "team", "Команда", { left: true })}
+              ${thSort("xpts", "m", "Матчи", { title: "Сыгранные матчи" })}
+              ${thSort("xpts", "pts", "Реал. очки", { title: "Настоящие очки команды в таблице" })}
+              ${thSort("xpts", "xPts", "Ожид. очки (xPTS)", { title: "Ожидаемые очки — сколько очков команда заслужила по опасности ударов (xG)" })}
+              ${thSort("xpts", "ptsDiff", "Перебор / Недобор", { title: "Разница между реальными и ожидаемыми очками" })}
+              ${thSort("xpts", "actualPos", "Реал. место", { title: "Текущее место в реальной таблице" })}
+              ${thSort("xpts", "xPos", "Должна занимать", { title: "Какое место команда должна занимать по качеству игры (xPTS)" })}
+              ${thSort("xpts", "xg", "Моменты в атаке (xG)", { title: "Сколько голов команда должна была забить по качеству своих ударов" })}
+              ${thSort("xpts", "xga", "Моменты у своих ворот (xGA)", { title: "Сколько голов соперники должны были забить в ворота этой команды" })}
+              ${thSort("xpts", "xgd", "Баланс моментов", { title: "Разница моментов: xG минус xGA" })}
             </tr>
           </thead>
           <tbody>
-            ${xpts.map((r: any) => `
+            ${xpts.map((r: any, idx: number) => `
               <tr>
-                <td><span class="pos">${r.xPos}</span></td>
+                <td><span class="pos">${idx + 1}</span></td>
                 <td class="l">${teamCellHtml(e, r.tid, r.team, r.teamLogo)}</td>
                 <td>${r.m}</td>
                 <td><b>${r.pts}</b></td>
@@ -216,20 +269,20 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
           <h3>🤝 Топ результативных дуэтов</h3>
           <span class="small muted">Один игрок отдал голевой пас — второй забил</span>
         </div>
-        ${duos.length ? `
+        ${duosRaw.length ? `
         <div class="wrap">
           <table class="adv-num">
             <thead>
               <tr>
-                <th>#</th>
-                <th class="l">Пара игроков</th>
-                <th class="l">Клуб</th>
-                <th title="Сколько голов пара организовала вместе">Совм. голов</th>
-                <th title="Сколько голов забил первый игрок с паса второго : сколько второй с паса первого">Вклад (1:2)</th>
+                ${thSort("duos", "_rank", "#")}
+                ${thSort("duos", "pairName", "Пара игроков", { left: true })}
+                ${thSort("duos", "team", "Клуб", { left: true })}
+                ${thSort("duos", "totalGoals", "Совм. голов", { title: "Сколько голов пара организовала вместе" })}
+                ${thSort("duos", "primaryScored", "Вклад (1:2)", { title: "Сколько голов забил первый игрок с паса второго : сколько второй с паса первого" })}
               </tr>
             </thead>
             <tbody>
-              ${duos.slice(0, 20).map((x: any, i: number) => `
+              ${duos.map((x: any, i: number) => `
                 <tr>
                   <td class="pos">${i + 1}</td>
                   <td class="l">
@@ -250,24 +303,24 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
           <h3>🃏 Рейтинг «Джокеров»</h3>
           <span class="small muted">Кто лучше всех усиливает игру после выхода на замену</span>
         </div>
-        ${jokers.length ? `
+        ${jokersRaw.length ? `
         <div class="wrap">
           <table class="adv-num">
             <thead>
               <tr>
-                <th>#</th>
-                <th class="l">Игрок</th>
-                <th class="l">Клуб</th>
-                <th title="Сколько раз выходил со скамейки">Замен</th>
-                <th title="Минут сыграно после выхода на замену">Мин</th>
-                <th title="Голы после выхода на замену">Г</th>
-                <th title="Голевые передачи после выхода на замену">П</th>
-                <th title="Гол + Пас после выхода на замену">Г+П</th>
-                <th title="Сколько голов+пасов набирает в пересчёте на полный 90-минутный матч">Г+П / 90</th>
+                ${thSort("jokers", "_rank", "#")}
+                ${thSort("jokers", "name", "Игрок", { left: true })}
+                ${thSort("jokers", "team", "Клуб", { left: true })}
+                ${thSort("jokers", "subIns", "Замен", { title: "Сколько раз выходил со скамейки" })}
+                ${thSort("jokers", "subMin", "Мин", { title: "Минут сыграно после выхода на замену" })}
+                ${thSort("jokers", "subGoals", "Г", { title: "Голы после выхода на замену" })}
+                ${thSort("jokers", "subAssists", "П", { title: "Голевые передачи после выхода на замену" })}
+                ${thSort("jokers", "subGa", "Г+П", { title: "Гол + Пас после выхода на замену" })}
+                ${thSort("jokers", "subGaPer90", "Г+П / 90", { title: "Сколько голов+пасов набирает в пересчёте на полный 90-минутный матч" })}
               </tr>
             </thead>
             <tbody>
-              ${jokers.slice(0, 20).map((j: any, i: number) => `
+              ${jokers.map((j: any, i: number) => `
                 <tr>
                   <td class="pos">${i + 1}</td>
                   <td class="l">${playerCellHtml(e, j.pid, j.name)}</td>
@@ -292,27 +345,27 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         <h3>🧤 Надёжность вратарей: % отбитых ударов и минуты без голов</h3>
         <span class="small muted">Какую долю ударов в створ тащит вратарь и сколько минут подряд держит ворота «сухими»</span>
       </div>
-      ${goalkeepers.length ? `
+      ${goalkeepersRaw.length ? `
       <div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div>
       <div class="wrap">
         <table class="adv-num">
           <thead>
             <tr>
-              <th>#</th>
-              <th class="l">Вратарь</th>
-              <th class="l">Клуб</th>
-              <th>И</th>
-              <th>Мин</th>
-              <th>Сейвы</th>
-              <th>Проп.</th>
-              <th title="Процент отбитых ударов = Сейвы / (Сейвы + Пропущенные)">% отбитых (Save %)</th>
-              <th title="Самая длинная серия подряд без пропущенных мячей в минутах">Рекорд без голов</th>
-              <th title="Сколько минут вратарь не пропускает прямо сейчас (серия продолжается)">Сейчас без голов</th>
-              <th title="Матчи, в которых вратарь не пропустил ни одного гола">На ноль</th>
+              ${thSort("gk", "_rank", "#")}
+              ${thSort("gk", "name", "Вратарь", { left: true })}
+              ${thSort("gk", "team", "Клуб", { left: true })}
+              ${thSort("gk", "games", "И")}
+              ${thSort("gk", "minutes", "Мин")}
+              ${thSort("gk", "saves", "Сейвы")}
+              ${thSort("gk", "conceded", "Проп.")}
+              ${thSort("gk", "savePct", "% отбитых (Save %)", { title: "Процент отбитых ударов = Сейвы / (Сейвы + Пропущенные)" })}
+              ${thSort("gk", "bestCleanStreakMin", "Рекорд без голов", { title: "Самая длинная серия подряд без пропущенных мячей в минутах" })}
+              ${thSort("gk", "currentCleanStreakMin", "Сейчас без голов", { title: "Сколько минут вратарь не пропускает прямо сейчас (серия продолжается)" })}
+              ${thSort("gk", "cleanSheets", "На ноль", { title: "Матчи, в которых вратарь не пропустил ни одного гола" })}
             </tr>
           </thead>
           <tbody>
-            ${goalkeepers.slice(0, 30).map((g: any, i: number) => {
+            ${goalkeepers.map((g: any, i: number) => {
               const sp = g.savePct;
               const barCol = sp == null ? "#94a3b8" : sp >= 78 ? "#16a34a" : sp >= 65 ? "#d97706" : "#dc2626";
               return `
@@ -337,6 +390,25 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       </div>` : `<div class="empty">Вратарская статистика появится после первых сыгранных матчей.</div>`}
     </div>
   </div>`;
+
+    host.querySelectorAll("[data-adv-table][data-adv-key]").forEach((th) => {
+      (th as HTMLElement).onclick = () => {
+        const tbl = (th as HTMLElement).getAttribute("data-adv-table") as SortTableKey;
+        const key = (th as HTMLElement).getAttribute("data-adv-key") || "";
+        if (!tbl || !key || !STATE.analyticsSort[tbl]) return;
+        const cur = STATE.analyticsSort[tbl];
+        if (cur.key === key) {
+          cur.dir = cur.dir === "asc" ? "desc" : "asc";
+        } else {
+          cur.key = key;
+          cur.dir = DEFAULT_ASC_KEYS.has(key) ? "asc" : "desc";
+        }
+        draw();
+      };
+    });
+  };
+
+  draw();
 }
 
 async function renderVarEskTab(host: HTMLElement, comp: string, helpers: AdvStatsHelpers) {

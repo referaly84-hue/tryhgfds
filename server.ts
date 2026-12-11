@@ -31316,6 +31316,9 @@ app.get("/api/player/:id/stats", async (req, res) => {
   const allTimeTotals = mkBucket();
   const byCompMap = new Map<string, any>();
   const recentMatches: any[] = [];
+  const careerMinuteCounts: Record<string, number> = {};
+  const extraMinuteCounts = new Map<number, number>();
+  let totalGoalsWithMinute = 0;
 
   const doneFixtures = (db.fixtures || [])
     .filter((f: any) => f && f.status === "done" && f.st?.players && f.st.players[pid] && canViewFixture(req.me, f))
@@ -31324,6 +31327,39 @@ app.get("/api/player/:id/stats", async (req, res) => {
   for (const f of doneFixtures) {
     const ps = f.st.players[pid];
     const mObj = getMatch(f.id);
+    if (!f.tech && Array.isArray(mObj?.events)) {
+      const pNameLow = String(p.name || "").trim().toLowerCase();
+      for (const ev of mObj.events) {
+        if (ev?.type !== "goal") continue;
+        const scorerId = String(ev.pids?.[0] || "").trim();
+        const evNameLow = !scorerId && ev.players?.[0] ? String(ev.players[0]).trim().toLowerCase() : "";
+        const isMyGoal = scorerId === pid || (!scorerId && evNameLow && evNameLow === pNameLow);
+        if (!isMyGoal) continue;
+        let parsedMin = 0;
+        const rawMin = ev.min;
+        if (typeof rawMin === "string") {
+          const plusMatch = rawMin.trim().match(/^(\d+)\s*\+\s*(\d+)$/);
+          if (plusMatch) {
+            const baseM = Number(plusMatch[1]);
+            const addM = Number(plusMatch[2]);
+            parsedMin = baseM === 45 ? 45 : (baseM + addM);
+          } else {
+            parsedMin = Math.round(Number(rawMin));
+          }
+        } else {
+          parsedMin = Math.round(Number(rawMin || 0));
+        }
+        if (!Number.isFinite(parsedMin) || parsedMin < 1) continue;
+        totalGoalsWithMinute += 1;
+        if (parsedMin <= 90) {
+          const k = String(parsedMin);
+          careerMinuteCounts[k] = (careerMinuteCounts[k] || 0) + 1;
+        } else {
+          careerMinuteCounts["90+"] = (careerMinuteCounts["90+"] || 0) + 1;
+          extraMinuteCounts.set(parsedMin, (extraMinuteCounts.get(parsedMin) || 0) + 1);
+        }
+      }
+    }
     const side = (ps.side === "home" || ps.side === "away")
       ? ps.side
       : (f.home !== f.away
@@ -31492,6 +31528,16 @@ app.get("/api/player/:id/stats", async (req, res) => {
     totals.saves = Number(scoutWl.saves || 0);
     totals.cleanSheets = Number(scoutWl.cleanSheets || 0);
   }
+  const scoredMins: number[] = [];
+  const unscoredMins: number[] = [];
+  for (let m = 1; m <= 90; m++) {
+    if ((careerMinuteCounts[String(m)] || 0) > 0) scoredMins.push(m);
+    else unscoredMins.push(m);
+  }
+  const extraExact = Array.from(extraMinuteCounts.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([min, count]) => ({ min, count }));
+
   res.json({
     player: {
       ...pub,
@@ -31515,6 +31561,15 @@ app.get("/api/player/:id/stats", async (req, res) => {
     season: curS,
     totals,
     allTimeTotals,
+    goalMinutes: {
+      counts: careerMinuteCounts,
+      extraExact,
+      scoredMins,
+      unscoredMins,
+      scoredCount: scoredMins.length,
+      unscoredCount: unscoredMins.length,
+      totalGoalsWithMinute
+    },
     loanClubTotals,
     loanClubName: isLoanedPlayer ? currentTeamName : null,
     byComp,

@@ -898,6 +898,82 @@ function openPlayerDetailsModal(playerId) {
         ].join('');
       }
 
+      const gm = data.goalMinutes || { counts: {}, extraExact: [], scoredMins: [], unscoredMins: [], scoredCount: 0, unscoredCount: 90, totalGoalsWithMinute: 0 };
+      const gmCounts = gm.counts || {};
+      const gmExtra = Array.isArray(gm.extraExact) ? gm.extraExact : [];
+      const gmScoredCnt = Number(gm.scoredCount || 0);
+      const gmUnscoredCnt = Number(gm.unscoredCount ?? (90 - gmScoredCnt));
+      const gmExtraCnt = Number(gmCounts['90+'] || 0);
+      let gmFilterMode = 'all';
+
+      const renderGoalMinutesInner = () => {
+        const btns = `
+          <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <button type="button" class="btn sm ${gmFilterMode === 'all' ? '' : 'alt'}" data-gm-mode="all">Все (1'–90')</button>
+            <button type="button" class="btn sm ${gmFilterMode === 'scored' ? '' : 'alt'}" data-gm-mode="scored">✅ Забивал (${gmScoredCnt}${gmExtraCnt > 0 ? '+1' : ''})</button>
+            <button type="button" class="btn sm ${gmFilterMode === 'unscored' ? '' : 'alt'}" data-gm-mode="unscored">⬜ Не забивал (${gmUnscoredCnt})</button>
+          </div>`;
+
+        if (gmFilterMode === 'scored' && gmScoredCnt === 0 && gmExtraCnt === 0) {
+          return `${btns}<div class="empty" style="padding:10px 8px;font-size:12.5px">За карьеру у игрока пока нет голов.</div>`;
+        }
+
+        const cells = [];
+        for (let m = 1; m <= 90; m++) {
+          const cnt = Number(gmCounts[String(m)] || 0);
+          const isScored = cnt > 0;
+          if (gmFilterMode === 'scored' && !isScored) continue;
+          if (gmFilterMode === 'unscored' && isScored) continue;
+          cells.push(`
+            <div title="${isScored ? `${m}-я минута: голов — ${cnt}` : `${m}-я минута: голов за карьеру не было`}" style="
+              display:flex;flex-direction:column;align-items:center;justify-content:center;
+              padding:4px 2px;border-radius:6px;font-variant-numeric:tabular-nums;line-height:1.15;min-height:32px;
+              background:${isScored ? '#dcfce7' : '#f8fafc'};
+              border:1px solid ${isScored ? '#16a34a' : '#e2e8f0'};
+              color:${isScored ? '#14532d' : '#94a3b8'};
+              font-weight:${isScored ? '800' : '500'};
+            ">
+              <span style="font-size:11.5px">${m}'</span>
+              ${isScored && cnt > 1 ? `<span style="font-size:9.5px;color:#15803d;font-weight:800">×${cnt}</span>` : ''}
+            </div>
+          `);
+        }
+        if (gmFilterMode !== 'unscored' && gmExtraCnt > 0) {
+          const exactTip = gmExtra.map(x => `${x.min}'${x.count > 1 ? ` ×${x.count}` : ''}`).join(', ');
+          cells.push(`
+            <div title="Компенсированное / доп. время (90+): ${e(exactTip || String(gmExtraCnt))}" style="
+              display:flex;flex-direction:column;align-items:center;justify-content:center;
+              padding:4px 2px;border-radius:6px;font-variant-numeric:tabular-nums;line-height:1.15;min-height:32px;
+              background:#dcfce7;border:1px solid #16a34a;color:#14532d;font-weight:800;
+            ">
+              <span style="font-size:11px">90+'</span>
+              ${gmExtraCnt > 1 ? `<span style="font-size:9.5px;color:#15803d;font-weight:800">×${gmExtraCnt}</span>` : ''}
+            </div>
+          `);
+        }
+
+        const extraDetailHtml = gmExtra.length
+          ? `<div style="margin-top:6px;font-size:11.5px;color:#15803d">⏱️ <b>После 90-й минуты:</b> ${gmExtra.map(x => `${x.min}'${x.count > 1 ? ` (×${x.count})` : ''}`).join(', ')}</div>`
+          : '';
+
+        return `${btns}
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px">${cells.join('')}</div>
+          ${extraDetailHtml}`;
+      };
+
+      const goalMinutesHtml = `
+        <div style="margin-top:16px;padding:12px 13px;border-radius:10px;background:#ffffff;border:1px solid var(--line)">
+          <div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <h4 style="margin:0;font-size:13.5px;color:#0f172a">⏱️ На каких минутах забивал (вся карьера)</h4>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px">
+              <span class="tag sm" style="background:#dcfce7;color:#166534;border-color:#86efac;font-weight:700">Забивал: ${gmScoredCnt} из 90 мин${gmExtraCnt > 0 ? ` (+90+')` : ''}</span>
+              <span class="tag sm" style="background:#f8fafc;color:#64748b;border-color:#cbd5e1">Не забивал: ${gmUnscoredCnt} мин</span>
+              ${gm.totalGoalsWithMinute > 0 ? `<span class="tag sm" style="background:#eff6ff;color:#1e40af;border-color:#bfdbfe">Голов с минутой: ${gm.totalGoalsWithMinute}</span>` : ''}
+            </div>
+          </div>
+          <div id="pm_goal_minutes_body">${renderGoalMinutesInner()}</div>
+        </div>`;
+
       const compTableHtml = byComp.length ? `
         <div style="margin-top:16px">
           <h4 style="margin:0 0 8px;font-size:13.5px;color:#0f172a">🏆 По турнирам (${e(data.season || '')})</h4>
@@ -1047,6 +1123,7 @@ function openPlayerDetailsModal(playerId) {
           ${kpiHtml}
         </div>
 
+        ${goalMinutesHtml}
         ${compTableHtml}
         ${matchesTableHtml}
 
@@ -1054,6 +1131,19 @@ function openPlayerDetailsModal(playerId) {
           <button type="button" class="btn" id="pm_close_btn">Закрыть</button>
         </div>
       `;
+
+      const bindGmMode = () => {
+        const gmHost = mEl.querySelector('#pm_goal_minutes_body');
+        if (!gmHost) return;
+        gmHost.querySelectorAll('[data-gm-mode]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            gmFilterMode = btn.getAttribute('data-gm-mode') || 'all';
+            gmHost.innerHTML = renderGoalMinutesInner();
+            bindGmMode();
+          });
+        });
+      };
+      bindGmMode();
 
       const stopModalCd = moraleMod?.bindCooldownTimers ? moraleMod.bindCooldownTimers(mEl, data.playerTalkCooldown || null) : () => {};
       const closeAll = () => {
@@ -7451,13 +7541,15 @@ async function pgLeaders(app, reqTab) {
   let advStatsMod = null;
 
   if (LD.tab === 'ind') {
-    const [d, duosData] = await Promise.all([
+    const [d, advMetricData] = await Promise.all([
       api('/leaders?comp=' + LD.comp),
-      LD.metric === 'duos' ? api('/stats/analytics?comp=' + encodeURIComponent(LD.comp) + '&scope=comp') : Promise.resolve(null)
+      (LD.metric === 'duos' || LD.metric === 'jokers')
+        ? api('/stats/analytics?comp=' + encodeURIComponent(LD.comp) + '&scope=comp')
+        : Promise.resolve(null)
     ]);
     if (LD.metric === 'km' || LD.metric === 'maxSpeed') LD.metric = 'g';
     const PM = [
-      ['g', 'Голы'], ['a', 'Передачи'], ['ga', 'Гол+пас'], ['duos', '🤝 Лучшие дуэты'], ['xg', 'xG'],
+      ['g', 'Голы'], ['a', 'Передачи'], ['ga', 'Гол+пас'], ['duos', '🤝 Лучшие дуэты'], ['jokers', '🃏 Джокеры'], ['xg', 'xG'],
       ['sh', 'Удары'], ['tk', 'Отборы'], ['sv', 'Сейвы'],
       ['savePct', 'Save % (ВР)'], ['bestCleanStreakMin', 'Сухая серия (мин)'], ['cs', 'Сухие матчи'],
       ['tor', 'Сборная тура'], ['ff', 'Фолы (совершил)'], ['fa', 'Фолы (на нём)'], ['yc', 'Жёлтые'], ['rc', 'Красные']
@@ -7530,7 +7622,14 @@ async function pgLeaders(app, reqTab) {
       : 'Пока нет игроков с показателем больше нуля в сыгранных матчах.';
 
     const isDuosView = LD.metric === 'duos';
-    const duosList = Array.isArray(duosData?.duos) ? duosData.duos : [];
+    const isJokersView = LD.metric === 'jokers';
+    const duosList = Array.isArray(advMetricData?.duos) ? advMetricData.duos : [];
+    const rawJokersList = Array.isArray(advMetricData?.jokers) ? advMetricData.jokers : [];
+    const jokersList = [...rawJokersList]
+      .filter(j => !LD.per90 || (j.subMin || 0) >= Number(LD.minMins || 0))
+      .sort((a, b) => LD.per90
+        ? ((b.subGaPer90 || 0) - (a.subGaPer90 || 0) || (b.subGa || 0) - (a.subGa || 0) || (b.subMin || 0) - (a.subMin || 0))
+        : ((b.subGa || 0) - (a.subGa || 0) || (b.subGoals || 0) - (a.subGoals || 0) || (b.subGaPer90 || 0) - (a.subGaPer90 || 0)));
 
     tabContent = `
     <div class="tabs"><button data-v="p" class="${LD.view === 'p' ? 'on' : ''}">Игроки</button><button data-v="t" class="${LD.view === 't' ? 'on' : ''}">Команды</button></div>
@@ -7541,6 +7640,15 @@ async function pgLeaders(app, reqTab) {
         </div>
         ${duosList.length ? '<div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div>' : ''}
         <div class="panel wrap">${duosList.length ? `<table class="idx-table"><thead><tr><th>#</th><th class="l">Дуэт</th><th class="l">Команда</th><th>Матчи</th><th>Совм. голов</th><th>Разбивка</th></tr></thead><tbody>${duosList.slice(0, 40).map((x, i) => `<tr><td class="pos">${i + 1}</td><td class="l">${x.primaryId && !String(x.primaryId).startsWith('match_') ? `<span style="cursor:pointer;font-weight:600" data-player-stats="${e(x.primaryId)}">${e(x.primaryName)}</span>` : `<b>${e(x.primaryName)}</b>`} + ${x.secondaryId && !String(x.secondaryId).startsWith('match_') ? `<span style="cursor:pointer;font-weight:600" data-player-stats="${e(x.secondaryId)}">${e(x.secondaryName)}</span>` : `<b>${e(x.secondaryName)}</b>`}</td><td class="l muted"><div class="t-cell team-clickable" data-open-team-stats="${e(x.teamId)}">${x.teamLogo ? `<img class="t-logo" src="${x.teamLogo}" alt=""/>` : ''}<span>${e(x.team)}</span></div></td><td>${x.matchesCount || 1}</td><td><b>${x.totalGoals}</b></td><td class="muted small">${x.primaryScored}:${x.secondaryScored}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Пока нет совместных голов с ассистом в сыгранных матчах выбранного турнира.</div>'}</div>
+      ` : isJokersView ? `
+        <div class="row" style="margin-bottom:12px;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="small muted">Подсчёт:</span>
+          <button type="button" class="btn sm ${!LD.per90 ? '' : 'alt'}" data-per90="0">Обычная</button>
+          <button type="button" class="btn sm ${LD.per90 ? '' : 'alt'}" data-per90="1">⏱ На 90 минут</button>
+          <span class="small muted" style="margin-left:4px">Результативность после выхода на замену</span>
+        </div>
+        ${jokersList.length ? '<div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div>' : ''}
+        <div class="panel wrap">${jokersList.length ? `<table class="idx-table"><thead><tr><th>#</th><th class="l">Игрок</th><th class="l">Команда</th><th>Замен</th><th>Мин</th><th>Г</th><th>П</th><th>${!LD.per90 ? 'Г+П ▾' : 'Г+П'}</th><th>${LD.per90 ? 'Г+П / 90 ▾' : 'Г+П / 90'}</th></tr></thead><tbody>${jokersList.slice(0, 50).map((j, i) => `<tr><td class="pos">${i + 1}</td><td class="l">${j.pid && !String(j.pid).startsWith('match_') ? `<span style="cursor:pointer;font-weight:600" data-player-stats="${e(j.pid)}">${e(j.name)}</span>` : `<b>${e(j.name)}</b>`}</td><td class="l muted"><div class="t-cell team-clickable" data-open-team-stats="${e(j.teamId)}">${j.teamLogo ? `<img class="t-logo" src="${j.teamLogo}" alt=""/>` : ''}<span>${e(j.team)}</span></div></td><td>${j.subIns}</td><td class="muted">${j.subMin}'</td><td>${j.subGoals}</td><td>${j.subAssists}</td><td><b>${j.subGa}</b></td><td><span class="tag sm">${Number(j.subGaPer90 || 0).toFixed(2)}</span></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Пока нет результативных действий после выхода на замену в сыгранных матчах выбранного турнира.</div>'}</div>
       ` : `
         <div class="row" style="margin-bottom:12px;gap:6px;align-items:center;flex-wrap:wrap">
           <span class="small muted">Подсчёт:</span>
