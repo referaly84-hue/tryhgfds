@@ -15191,7 +15191,14 @@ function table(comp, beforeDate) {
       gf: 0,
       ga: 0,
       pts: 0,
-      form: []
+      form: [],
+      xw: 0,
+      xd: 0,
+      xl: 0,
+      xg: 0,
+      xga: 0,
+      xPts: 0,
+      xForm: []
     };
   });
   const list = seasonFx().filter((f) => f.comp === comp && f.status === "done" && (!beforeDate || f.date < beforeDate)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -15203,11 +15210,23 @@ function table(comp, beforeDate) {
           r.p++;
           r.l++;
           r.form.push("\u041F");
+          r.xl++;
+          r.xForm.push("\u041F");
         }
       }
       continue;
     }
-    for (const [t, gf, ga] of [[f.home, f.hg, f.ag], [f.away, f.ag, f.hg]]) {
+    const stHome = f.st?.teams?.home;
+    const stAway = f.st?.teams?.away;
+    const hasXg = stHome && stAway && (Number.isFinite(Number(stHome.xg)) || Number.isFinite(Number(stAway.xg)));
+    const xgH = hasXg ? Math.max(0, Number(stHome.xg || 0)) : f.hg;
+    const xgA = hasXg ? Math.max(0, Number(stAway.xg || 0)) : f.ag;
+    const ep = computeExpectedPointsPair(xgH, xgA);
+
+    for (const [t, gf, ga, xp, xgf, xga] of [
+      [f.home, f.hg, f.ag, ep.homeXPts, xgH, xgA],
+      [f.away, f.ag, f.hg, ep.awayXPts, xgA, xgH]
+    ]) {
       const r = R[t];
       if (!r) continue;
       r.p++;
@@ -15225,10 +15244,23 @@ function table(comp, beforeDate) {
         r.l++;
         r.form.push("\u041F");
       }
+      r.xPts += xp;
+      r.xg += xgf;
+      r.xga += xga;
+      if (xp === 3) {
+        r.xw++;
+        r.xForm.push("\u0412");
+      } else if (xp === 1) {
+        r.xd++;
+        r.xForm.push("\u041D");
+      } else {
+        r.xl++;
+        r.xForm.push("\u041F");
+      }
     }
   }
   const rows = Object.values(R).sort((a, b) => b.pts - a.pts || b.w - a.w || b.gf - b.ga - (a.gf - a.ga) || b.gf - a.gf || a.name.localeCompare(b.name));
-  rows.forEach((r, i) => {
+  rows.forEach((r: any, i) => {
     r.pos = i + 1;
     r.gd = r.gf - r.ga;
     r.form = r.form.slice(-5).join("");
@@ -15236,6 +15268,27 @@ function table(comp, beforeDate) {
     r.zone = z.zoneClass;
     r.zoneLabel = z.badgeLabel || "";
     r.zoneTooltip = z.tooltip || "";
+    r.xg = +Number(r.xg || 0).toFixed(2);
+    r.xga = +Number(r.xga || 0).toFixed(2);
+    r.xgd = +((r.xg || 0) - (r.xga || 0)).toFixed(2);
+    r.xPts = Math.round(Number(r.xPts || 0));
+    r.ptsDiff = Math.round(r.pts - r.xPts);
+    r.xForm = Array.isArray(r.xForm) ? r.xForm.slice(-5).join("") : "";
+  });
+  const byXpts = [...rows].sort(
+    (a: any, b: any) =>
+      b.xPts - a.xPts ||
+      b.xgd - a.xgd ||
+      b.xg - a.xg ||
+      b.pts - a.pts ||
+      a.name.localeCompare(b.name)
+  );
+  byXpts.forEach((r: any, idx) => {
+    r.xPos = idx + 1;
+    const xz = getTeamZoneClass(comp, r.xPos, rows.length);
+    r.xZone = xz.zoneClass;
+    r.xZoneLabel = xz.badgeLabel || "";
+    r.xZoneTooltip = xz.tooltip || "";
   });
   return rows;
 }

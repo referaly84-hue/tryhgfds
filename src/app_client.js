@@ -3524,8 +3524,14 @@ function renderTableLegend(comp, total) {
   return '';
 }
 
+let TABLE_MODE = 'real'; // 'real' | 'xpts'
+
 const tableHtml = (rows, opts = {}) => {
   const comp = opts.comp || 'rpl';
+  const isXpts = opts.mode === 'xpts';
+  const displayRows = isXpts
+    ? [...rows].sort((a, b) => (a.xPos || a.pos || 999) - (b.xPos || b.pos || 999))
+    : rows;
   const getZone = (c, pos, total) => {
     if (c === 'rpl') {
       if (pos === 1) return { cls: 'zone-gold', label: 'Чемпион' };
@@ -3552,17 +3558,34 @@ const tableHtml = (rows, opts = {}) => {
     return { cls: '', label: '' };
   };
 
-  const rowsHtml = rows.map(r => {
+  const rowsHtml = displayRows.map(r => {
     const logo = r.logo || teamLogo(r.id);
-    const z = r.zone ? { cls: r.zone, label: r.zoneLabel } : getZone(comp, r.pos, rows.length);
+    const displayPos = isXpts ? (r.xPos || r.pos) : r.pos;
+    const z = isXpts
+      ? (r.xZone ? { cls: r.xZone, label: r.xZoneLabel } : getZone(comp, displayPos, displayRows.length))
+      : (r.zone ? { cls: r.zone, label: r.zoneLabel } : getZone(comp, displayPos, displayRows.length));
     let normCls = z.cls || '';
     if (normCls === 'zone-champion') normCls = 'zone-gold';
     if (normCls === 'zone-promotion') normCls = 'zone-top';
     if (normCls === 'zone-relegation') normCls = 'zone-bad';
+    if (isXpts) {
+      const xgdVal = Number(r.xgd || 0);
+      const xgdStr = (xgdVal > 0 ? '+' : xgdVal < 0 ? '−' : '') + Math.abs(xgdVal).toFixed(2);
+      const xPtsVal = Math.round(Number(r.xPts ?? r.pts ?? 0));
+      return `<tr class="${normCls}">
+      <td class="l">
+        <div class="t-cell team-clickable" data-open-team-stats="${r.id}" title="${z.label ? e(z.label) + ' · ' : ''}Посмотреть статистику команды и игроков">
+          <span class="pos">${displayPos}</span>
+          ${logo ? `<img class="t-logo" src="${logo}" alt="${e(r.name)}" loading="lazy" onerror="this.style.display='none'"/>` : ''}
+          <span>${e(r.name)}</span>
+        </div>
+      </td>
+      <td>${r.p}</td><td>${r.xw ?? 0}</td><td>${r.xd ?? 0}</td><td>${r.xl ?? 0}</td><td>${Number(r.xg || 0).toFixed(2)}–${Number(r.xga || 0).toFixed(2)}</td><td>${xgdStr}</td><td><b style="color:var(--green)">${xPtsVal}</b></td><td class="muted">${r.pts} <span class="small">(${r.pos}-е)</span></td><td class="l muted">${e(r.xForm ?? r.form ?? '')}</td></tr>`;
+    }
     return `<tr class="${normCls}">
     <td class="l">
       <div class="t-cell team-clickable" data-open-team-stats="${r.id}" title="${z.label ? e(z.label) + ' · ' : ''}Посмотреть статистику команды и игроков">
-        <span class="pos">${r.pos}</span>
+        <span class="pos">${displayPos}</span>
         ${logo ? `<img class="t-logo" src="${logo}" alt="${e(r.name)}" loading="lazy" onerror="this.style.display='none'"/>` : ''}
         <span>${e(r.name)}</span>
       </div>
@@ -3570,7 +3593,15 @@ const tableHtml = (rows, opts = {}) => {
     <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}–${r.ga}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td><td class="l muted">${e(r.form)}</td></tr>`;
   }).join('');
 
-  return `<div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div><div class="wrap"><table><thead><tr><th class="l">Команда</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th><th class="l">Форма</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>${opts.compact ? '' : renderTableLegend(comp, rows.length)}`;
+  const headHtml = isXpts
+    ? `<tr><th class="l">Команда</th><th>И</th><th title="Ожидаемые победы (перевес по xG ≥ 0.2)">В</th><th title="Ожидаемые ничьи (разница по xG &lt; 0.2)">Н</th><th title="Ожидаемые поражения (уступили по xG ≥ 0.2)">П</th><th title="Ожидаемые забитые и пропущенные голы (xG − xGA)">xG–xGA</th><th title="Разница ожидаемых голов (xG − xGA)">±xG</th><th title="Ожидаемые целые очки (3 / 1 / 0 за матч по xG)">xPTS</th><th title="Настоящие очки и место в обычной таблице">Реал.</th><th class="l" title="Последние 5 матчей по ожидаемому исходу">Форма</th></tr>`
+    : `<tr><th class="l">Команда</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>РМ</th><th>О</th><th class="l">Форма</th></tr>`;
+
+  const xptsNote = isXpts && !opts.compact
+    ? `<div class="small muted" style="margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--soft);border:1px solid var(--line)">⚖️ <b>Таблица по ожидаемым очкам (xPTS):</b> за каждый матч начисляются целые очки (<b>3</b> — перевес по xG ≥ 0.2, <b>1</b> — равные моменты, <b>0</b> — уступили по xG). В столбце «Реал.» указаны настоящие очки и место команды.</div>`
+    : '';
+
+  return `<div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div><div class="wrap"><table><thead>${headHtml}</thead><tbody>${rowsHtml}</tbody></table></div>${xptsNote}${opts.compact ? '' : renderTableLegend(comp, displayRows.length)}`;
 };
 
 /* ───── вход ───── */
@@ -3939,14 +3970,27 @@ async function pgHome(app) {
       <div class="panel"><h3>Последние результаты${leagueScopeTag ? ` <span class="tag" style="margin-left:6px;font-weight:600;vertical-align:middle">${e(leagueScopeTag)}</span>` : ''}</h3>${last.length ? last.map(f => fxRow(f, true)).join('') : '<div class="empty">Матчей пока не было.</div>'}</div>
     </div>
     <div class="panel">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-        <img src="${tableLogoUrl}" alt="${e(tableTitle)}" style="width:26px;height:26px;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.15));"/>
-        <h3 style="margin:0;">${e(tableTitle)}</h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="${tableLogoUrl}" alt="${e(tableTitle)}" style="width:26px;height:26px;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.15));"/>
+          <h3 style="margin:0;">${e(tableTitle)}</h3>
+        </div>
+        ${tb.length ? `<div class="tabs time-mode-tabs" style="margin:0">
+          <button type="button" class="${TABLE_MODE === 'real' ? 'on' : ''}" data-home-tmode="real">🏆 Обычная</button>
+          <button type="button" class="${TABLE_MODE === 'xpts' ? 'on' : ''}" data-home-tmode="xpts">⚖️ По xPTS</button>
+        </div>` : ''}
       </div>
-      ${tb.some(r => r.p) || tb.length ? tableHtml(tb, { comp: resolvedTableComp }) : '<div class="empty">Нет команд</div>'}
+      <div id="home_table_host">${tb.some(r => r.p) || tb.length ? tableHtml(tb, { comp: resolvedTableComp, mode: TABLE_MODE }) : '<div class="empty">Нет команд</div>'}</div>
       <p class="small" style="margin-top:12px"><a href="#/table/${e(resolvedTableComp)}">Все турнирные таблицы с эмблемами лиг →</a></p>
     </div>
   </div>`;
+
+  app.querySelectorAll('[data-home-tmode]').forEach(b => b.onclick = () => {
+    TABLE_MODE = b.dataset.homeTmode === 'xpts' ? 'xpts' : 'real';
+    app.querySelectorAll('[data-home-tmode]').forEach(btn => btn.classList.toggle('on', btn.dataset.homeTmode === TABLE_MODE));
+    const host = app.querySelector('#home_table_host');
+    if (host) host.innerHTML = tb.some(r => r.p) || tb.length ? tableHtml(tb, { comp: resolvedTableComp, mode: TABLE_MODE }) : '<div class="empty">Нет команд</div>';
+  });
 }
 
 function renderCompTabs(curComp, prefix = 'table') {
@@ -4953,6 +4997,11 @@ async function pgTable(app, comp = 'rpl') {
 
   const rows = await api('/table/' + comp);
   if (rSeq !== ROUTE_SEQ || !app.isConnected) return;
+  const renderTablePanel = () => {
+    const host = app.querySelector('#pg_table_host');
+    if (!host) return;
+    host.innerHTML = rows.length ? tableHtml(rows, { comp, mode: TABLE_MODE }) : '<div class="empty">В этом турнире нет команд.</div>';
+  };
   app.innerHTML = `
   <div class="comp-banner">
     <img src="${logoUrl}" alt="${e(title)}" class="comp-banner-logo" onerror="this.style.display='none'"/>
@@ -4962,8 +5011,19 @@ async function pgTable(app, comp = 'rpl') {
     </div>
   </div>
   ${renderCompTabs(comp, 'table')}
-  <div class="panel">${rows.length ? tableHtml(rows, { comp }) : '<div class="empty">В этом турнире нет команд.</div>'}</div>`;
+  ${rows.length ? `<div class="row sp" style="margin-bottom:12px;align-items:center;flex-wrap:wrap;gap:8px">
+    <div class="tabs time-mode-tabs" style="margin:0">
+      <button type="button" class="${TABLE_MODE === 'real' ? 'on' : ''}" data-table-mode="real">🏆 Обычная таблица</button>
+      <button type="button" class="${TABLE_MODE === 'xpts' ? 'on' : ''}" data-table-mode="xpts">⚖️ По ожидаемым очкам (xPTS)</button>
+    </div>
+  </div>` : ''}
+  <div class="panel" id="pg_table_host">${rows.length ? tableHtml(rows, { comp, mode: TABLE_MODE }) : '<div class="empty">В этом турнире нет команд.</div>'}</div>`;
   app.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => location.hash = '#/table/' + b.dataset.nav);
+  app.querySelectorAll('[data-table-mode]').forEach(b => b.onclick = () => {
+    TABLE_MODE = b.dataset.tableMode === 'xpts' ? 'xpts' : 'real';
+    app.querySelectorAll('[data-table-mode]').forEach(btn => btn.classList.toggle('on', btn.dataset.tableMode === TABLE_MODE));
+    renderTablePanel();
+  });
 }
 
 let CUP_FX_FILTER = 'all';
