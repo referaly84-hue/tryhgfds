@@ -184,15 +184,6 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
 
     host.innerHTML = `
   <div class="adv-stack">
-    <div class="adv-hero">
-      <div>
-        <h2>📈 Аналитика · ${e(d.compName || helpers.compName(comp))}</h2>
-        <div class="adv-hero-sub">
-          Ожидаемые очки команд, реализация пенальти игроками, процент отбитых пенальти и общий рейтинг надёжности вратарей в турнире. Нажмите на заголовок любого столбца для сортировки.
-        </div>
-      </div>
-    </div>
-
     <div class="adv-kpi-row">
       <div class="adv-kpi">
         <div class="adv-kpi-lbl">🍀 Повезло больше всех</div>
