@@ -26,6 +26,8 @@ const STATE = {
   xptsViewMode: "xpts" as "xpts" | "real",
   analyticsSort: {
     xpts: { key: "xPos", dir: "asc" as "asc" | "desc" },
+    penTakers: { key: "scored", dir: "desc" as "asc" | "desc" },
+    penGk: { key: "saved", dir: "desc" as "asc" | "desc" },
     gk: { key: "_rank", dir: "asc" as "asc" | "desc" },
   },
 };
@@ -134,6 +136,8 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
     return;
   }
   const xptsRaw = (Array.isArray(d.xptsTable) ? d.xptsTable : []).map((r: any, idx: number) => ({ ...r, _rank: idx + 1 }));
+  const penaltyTakersRaw = (Array.isArray(d.penaltyTakers) ? d.penaltyTakers : []).map((t: any, idx: number) => ({ ...t, _rank: idx + 1 }));
+  const penaltyGoalkeepersRaw = (Array.isArray(d.penaltyGoalkeepers) ? d.penaltyGoalkeepers : []).map((g: any, idx: number) => ({ ...g, _rank: idx + 1 }));
   const goalkeepersRaw = (Array.isArray(d.goalkeepers) ? d.goalkeepers : []).map((g: any, idx: number) => ({ ...g, _rank: idx + 1 }));
 
   const maxLucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => b.ptsDiff - a.ptsDiff)[0];
@@ -174,6 +178,8 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
 
   const draw = () => {
     const xpts = sortRows(xptsRaw, "xpts");
+    const penaltyTakers = sortRows(penaltyTakersRaw, "penTakers");
+    const penaltyGoalkeepers = sortRows(penaltyGoalkeepersRaw, "penGk");
     const goalkeepers = sortRows(goalkeepersRaw, "gk").slice(0, 30);
 
     host.innerHTML = `
@@ -182,7 +188,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       <div>
         <h2>📈 Аналитика · ${e(d.compName || helpers.compName(comp))}</h2>
         <div class="adv-hero-sub">
-          Показывает, кто в турнире по качеству игры заслуживал больше очков, а кому повезло с реализацией, а также рейтинг надёжности вратарей. Нажмите на заголовок любого столбца для сортировки.
+          Ожидаемые очки команд, реализация пенальти игроками, процент отбитых пенальти и общий рейтинг надёжности вратарей в турнире. Нажмите на заголовок любого столбца для сортировки.
         </div>
       </div>
     </div>
@@ -291,6 +297,95 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         • <b>Должна занимать</b> — конкретное место в таблице, которое команда заслуживает по качеству игры (xPTS).<br>
         • <b>Моменты в атаке (xG)</b> и <b>у своих ворот (xGA)</b> показывают остроту моментов команды и её соперников.`}
       </div>` : `<div class="empty">Нет завершённых матчей для расчёта ожидаемых очков.</div>`}
+    </div>
+
+    <!-- Пенальти: игроки и вратари (за сезон в выбранном турнире) -->
+    <div class="adv-grid-2">
+      <div class="panel" style="margin-bottom:0">
+        <div class="adv-sec-head">
+          <div>
+            <h3>🎯 Пенальти: игроки</h3>
+            <span class="small muted">Забитые / всего пенальти и % реализации за сезон</span>
+          </div>
+        </div>
+        ${penaltyTakersRaw.length ? `
+        <div class="wrap">
+          <table class="adv-num">
+            <thead>
+              <tr>
+                ${thSort("penTakers", "_rank", "#")}
+                ${thSort("penTakers", "name", "Игрок", { left: true })}
+                ${thSort("penTakers", "team", "Клуб", { left: true })}
+                ${thSort("penTakers", "scored", "Заб.", { title: "Реализовано пенальти" })}
+                ${thSort("penTakers", "taken", "Всего", { title: "Всего пробито пенальти в турнире" })}
+                ${thSort("penTakers", "pct", "% забитых", { title: "Процент реализации пенальти" })}
+              </tr>
+            </thead>
+            <tbody>
+              ${penaltyTakers.map((t: any, i: number) => {
+                const pctVal = Number(t.pct || 0);
+                const barCol = pctVal >= 80 ? "#16a34a" : pctVal >= 50 ? "#d97706" : "#dc2626";
+                return `
+                <tr>
+                  <td class="pos">${i + 1}</td>
+                  <td class="l">${playerCellHtml(e, t.pid, t.name)}</td>
+                  <td class="l muted">${teamCellHtml(e, t.teamId, t.team, t.teamLogo)}</td>
+                  <td><b style="color:var(--green)">${t.scored}</b></td>
+                  <td><b>${t.taken}</b></td>
+                  <td>
+                    <span class="adv-bar-track" style="width:60px"><span class="adv-bar-fill" style="width:${Math.min(100, pctVal)}%;background:${barCol}"></span></span>
+                    <b>${pctVal.toFixed(1)}%</b>
+                  </td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>` : `<div class="empty">В этом турнире в текущем сезоне пенальти пока не пробивались.</div>`}
+      </div>
+
+      <div class="panel" style="margin-bottom:0">
+        <div class="adv-sec-head">
+          <div>
+            <h3>🧤 Пенальти: вратари</h3>
+            <span class="small muted">Отбитые / всего пенальти и % отражений за сезон</span>
+          </div>
+        </div>
+        ${penaltyGoalkeepersRaw.length ? `
+        <div class="wrap">
+          <table class="adv-num">
+            <thead>
+              <tr>
+                ${thSort("penGk", "_rank", "#")}
+                ${thSort("penGk", "name", "Вратарь", { left: true })}
+                ${thSort("penGk", "team", "Клуб", { left: true })}
+                ${thSort("penGk", "saved", "Отб.", { title: "Отбито пенальти вратарём" })}
+                ${thSort("penGk", "faced", "Всего", { title: "Всего пенальти в ворота" })}
+                ${thSort("penGk", "conceded", "Проп.", { title: "Пропущено с пенальти" })}
+                ${thSort("penGk", "savePct", "% отбитых", { title: "Процент отбитых пенальти" })}
+              </tr>
+            </thead>
+            <tbody>
+              ${penaltyGoalkeepers.map((g: any, i: number) => {
+                const sp = Number(g.savePct || 0);
+                const barCol = sp >= 40 ? "#16a34a" : sp >= 20 ? "#d97706" : "#dc2626";
+                return `
+                <tr>
+                  <td class="pos">${i + 1}</td>
+                  <td class="l">${playerCellHtml(e, g.pid, g.name)}</td>
+                  <td class="l muted">${teamCellHtml(e, g.teamId, g.team, g.teamLogo)}</td>
+                  <td><b style="color:var(--green)">${g.saved}</b></td>
+                  <td><b>${g.faced}</b></td>
+                  <td class="muted">${g.conceded}</td>
+                  <td>
+                    <span class="adv-bar-track" style="width:60px"><span class="adv-bar-fill" style="width:${Math.min(100, sp)}%;background:${barCol}"></span></span>
+                    <b>${sp.toFixed(1)}%</b>
+                  </td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>` : `<div class="empty">В этом турнире в текущем сезоне пенальти в ворота ещё не назначались.</div>`}
+      </div>
     </div>
 
     <!-- Вратари: Save% и сухая серия в минутах -->

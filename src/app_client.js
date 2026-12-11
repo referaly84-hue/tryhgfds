@@ -961,6 +961,40 @@ function openPlayerDetailsModal(playerId) {
           ${extraDetailHtml}`;
       };
 
+      const pen = data.penalties || {};
+      const penTaken = Number(pen.taken || 0);
+      const penScored = Number(pen.scored || 0);
+      const penSavedByGk = Number(pen.savedByGk || 0);
+      const penMissed = Number(pen.missed || 0);
+      const gkPenFaced = Number(pen.gkFaced || 0);
+      const gkPenSaved = Number(pen.gkSaved || 0);
+      const gkPenConceded = Number(pen.gkConceded || 0);
+      const gkPenMissed = Number(pen.gkMissed || 0);
+
+      const penaltiesHtml = `
+        <div style="margin-top:16px;padding:12px 13px;border-radius:10px;background:#ffffff;border:1px solid var(--line)">
+          <div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <h4 style="margin:0;font-size:13.5px;color:#0f172a">🎯 Пенальти (вся карьера)</h4>
+            <span class="small muted">${grp === 'gk' ? 'Статистика отражения 11-метровых' : 'Реализация 11-метровых ударов'}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+            ${grp === 'gk'
+              ? [
+                  mkStatBox('Отбито / всего', `${gkPenSaved} / ${gkPenFaced}`, gkPenFaced > 0 ? 'пенальти в ворота' : 'пенальти не было', gkPenSaved > 0),
+                  mkStatBox('% отбитых', pen.gkSavePct != null ? `${Number(pen.gkSavePct).toFixed(1)}%` : '—', gkPenFaced > 0 ? `${gkPenSaved} из ${gkPenFaced}` : '', (pen.gkSavePct || 0) >= 25),
+                  mkStatBox('Пропущено', gkPenConceded),
+                  mkStatBox('Мимо / штанга', gkPenMissed)
+                ].join('')
+              : [
+                  mkStatBox('Забито / всего', `${penScored} / ${penTaken}`, penTaken > 0 ? 'реализовано за карьеру' : 'пенальти не бил', penScored > 0),
+                  mkStatBox('% реализации', pen.pct != null ? `${Number(pen.pct).toFixed(1)}%` : '—', penTaken > 0 ? `${penScored} из ${penTaken}` : '', (pen.pct || 0) >= 75),
+                  mkStatBox('Отбито вратарём', penSavedByGk),
+                  mkStatBox('Мимо / штанга', penMissed)
+                ].join('')}
+          </div>
+          ${grp === 'gk' && penTaken > 0 ? `<div class="small muted" style="margin-top:8px">Исполненные пенальти: <b>${penScored} / ${penTaken}</b> (${pen.pct != null ? `${Number(pen.pct).toFixed(1)}%` : '—'})</div>` : ''}
+        </div>`;
+
       const goalMinutesHtml = `
         <div style="margin-top:16px;padding:12px 13px;border-radius:10px;background:#ffffff;border:1px solid var(--line)">
           <div class="row sp" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -1123,6 +1157,7 @@ function openPlayerDetailsModal(playerId) {
           ${kpiHtml}
         </div>
 
+        ${penaltiesHtml}
         ${goalMinutesHtml}
         ${compTableHtml}
         ${matchesTableHtml}

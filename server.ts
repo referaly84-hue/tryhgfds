@@ -204,6 +204,7 @@ import {
 import {
   computeExpectedPointsPair,
   computeGoalkeeperCompMetrics,
+  extractMatchPenaltyAttempts,
   registerAdvancedStatsRoutes,
   type AdvancedStatsServerContext,
 } from "./server_advanced_stats.ts";
@@ -31372,6 +31373,15 @@ app.get("/api/player/:id/stats", async (req, res) => {
   const careerMinuteCounts: Record<string, number> = {};
   const extraMinuteCounts = new Map<number, number>();
   let totalGoalsWithMinute = 0;
+  let penTaken = 0;
+  let penScored = 0;
+  let penSavedByGk = 0;
+  let penMissed = 0;
+  let gkPenFaced = 0;
+  let gkPenSaved = 0;
+  let gkPenConceded = 0;
+  let gkPenMissed = 0;
+  const advCtx = getAdvancedStatsCtx();
 
   const doneFixtures = (db.fixtures || [])
     .filter((f: any) => f && f.status === "done" && f.st?.players && f.st.players[pid] && canViewFixture(req.me, f))
@@ -31410,6 +31420,21 @@ app.get("/api/player/:id/stats", async (req, res) => {
         } else {
           careerMinuteCounts["90+"] = (careerMinuteCounts["90+"] || 0) + 1;
           extraMinuteCounts.set(parsedMin, (extraMinuteCounts.get(parsedMin) || 0) + 1);
+        }
+      }
+      const penAttempts = extractMatchPenaltyAttempts(advCtx, f, mObj);
+      for (const pa of penAttempts) {
+        if (pa.takerPid === pid) {
+          penTaken += 1;
+          if (pa.outcome === "goal") penScored += 1;
+          else if (pa.outcome === "save") penSavedByGk += 1;
+          else penMissed += 1;
+        }
+        if (pa.gkPid === pid) {
+          gkPenFaced += 1;
+          if (pa.outcome === "save") gkPenSaved += 1;
+          else if (pa.outcome === "goal") gkPenConceded += 1;
+          else gkPenMissed += 1;
         }
       }
     }
@@ -31622,6 +31647,18 @@ app.get("/api/player/:id/stats", async (req, res) => {
       scoredCount: scoredMins.length,
       unscoredCount: unscoredMins.length,
       totalGoalsWithMinute
+    },
+    penalties: {
+      taken: penTaken,
+      scored: penScored,
+      savedByGk: penSavedByGk,
+      missed: penMissed,
+      pct: penTaken > 0 ? +((penScored / penTaken) * 100).toFixed(1) : null,
+      gkFaced: gkPenFaced,
+      gkSaved: gkPenSaved,
+      gkConceded: gkPenConceded,
+      gkMissed: gkPenMissed,
+      gkSavePct: gkPenFaced > 0 ? +((gkPenSaved / gkPenFaced) * 100).toFixed(1) : null
     },
     loanClubTotals,
     loanClubName: isLoanedPlayer ? currentTeamName : null,

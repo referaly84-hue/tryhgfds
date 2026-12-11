@@ -157,6 +157,226 @@ function resolveCompDisplay(ctx: AdvancedStatsServerContext, compId: string): st
   return c?.name || ctx.compName(compId) || compId;
 }
 
+export interface MatchPenaltyAttempt {
+  attSide: "home" | "away";
+  defSide: "home" | "away";
+  takerPid: string | null;
+  takerName: string;
+  takerTeamId: string;
+  gkPid: string | null;
+  gkName: string;
+  gkTeamId: string;
+  outcome: "goal" | "save" | "miss";
+  minute: number;
+}
+
+export function extractMatchPenaltyAttempts(
+  ctx: AdvancedStatsServerContext,
+  f: any,
+  mObj: any
+): MatchPenaltyAttempt[] {
+  const events: any[] = Array.isArray(mObj?.events) ? mObj.events : [];
+  if (!events.length || f?.tech) return [];
+  const db = ctx.getDb();
+
+  const getPos = (pid: string | null | undefined): string => {
+    if (!pid) return "";
+    return String(
+      ctx.player(pid)?.pos ||
+      f.st?.players?.[pid]?.pos ||
+      mObj?.ctx?.pos?.[pid] ||
+      ""
+    );
+  };
+
+  const nameToPid = new Map<string, string>();
+  const regName = (pid: string, rawName?: string) => {
+    const nm = String(rawName || "").trim().toLowerCase();
+    if (pid && nm && !nameToPid.has(nm)) nameToPid.set(nm, pid);
+  };
+  for (const [pid, nm] of Object.entries(mObj?.ctx?.names || {}) as [string, any][]) {
+    regName(pid, String(nm || ""));
+  }
+  for (const [pid, ps] of Object.entries(f.st?.players || {}) as [string, any][]) {
+    regName(pid, ps?.n || ctx.player(pid)?.name || "");
+  }
+  const resolvePid = (rawPid: any, rawName?: any): string | null => {
+    const sPid = String(rawPid || "").trim();
+    if (sPid) return sPid;
+    const nm = String(rawName || "").trim().toLowerCase();
+    return nm ? (nameToPid.get(nm) || null) : null;
+  };
+
+  const activeGk: Record<"home" | "away", string | null> = { home: null, away: null };
+  for (const s of ["home", "away"] as const) {
+    const tid = s === "away" ? String(f.away || "") : String(f.home || "");
+    const starters = buildStartersSet(db, f, mObj, tid, s);
+    let gk = [...starters].find((pid) => getPos(pid) === "ВР") || null;
+    if (!gk && f.st?.players) {
+      let bestMin = -1;
+      for (const [pid, ps] of Object.entries(f.st.players) as [string, any][]) {
+        const psSide: "home" | "away" = ps?.side === "away" || ps?.t === f.away ? "away" : "home";
+        if (psSide !== s || getPos(pid) !== "ВР") continue;
+        if (ps?.started === true) {
+          gk = pid;
+          break;
+        }
+        const mins = Number(ps?.min || 0);
+        if (mins > bestMin) {
+          bestMin = mins;
+          gk = pid;
+        }
+      }
+    }
+    activeGk[s] = gk;
+  }
+
+  const out: MatchPenaltyAttempt[] = [];
+  let pending: {
+    side: "home" | "away";
+    time: number;
+    min: number;
+    takerPid: string | null;
+    takerName: string;
+  } | null = null;
+
+  const sideTid = (s: "home" | "away") => (s === "away" ? String(f.away || "") : String(f.home || ""));
+  const pushAtt = (
+    attSide: "home" | "away",
+    takerPid: string | null,
+    takerNameFallback: string,
+    gkPid: string | null,
+    gkNameFallback: string,
+    outcome: "goal" | "save" | "miss",
+    minute: number
+  ) => {
+    const defSide: "home" | "away" = attSide === "home" ? "away" : "home";
+    const takerTeamId = String((takerPid && (mObj?.ctx?.pidTeam?.[takerPid] || f.st?.players?.[takerPid]?.t)) || sideTid(attSide));
+    const gkTeamId = String((gkPid && (mObj?.ctx?.pidTeam?.[gkPid] || f.st?.players?.[gkPid]?.t)) || sideTid(defSide));
+    out.push({
+      attSide,
+      defSide,
+      takerPid: takerPid || null,
+      takerName: takerPid ? resolveEventPlayerName(ctx, takerPid, takerNameFallback, mObj) : (takerNameFallback || "Игрок"),
+      takerTeamId,
+      gkPid: gkPid || null,
+      gkName: gkPid ? resolveEventPlayerName(ctx, gkPid, gkNameFallback, mObj) : (gkNameFallback || "Вратарь"),
+      gkTeamId,
+      outcome,
+      minute,
+    });
+  };
+
+  for (const ev of events) {
+    if (!ev || Number(ev.min) < 0) continue;
+    const evType = String(ev.type || "");
+    if (evType.startsWith("pen_shootout")) continue;
+
+    const tSec = Number(ev.min || 0) * 60 + Number(ev.sec || 0);
+    if (pending && Math.abs(tSec - pending.time) > 180) pending = null;
+
+    const rawTeam = ev.team;
+    const ok = rawTeam === "home" || rawTeam === "away";
+    const s: "home" | "away" = rawTeam === "away" ? "away" : "home";
+    const o: "home" | "away" = s === "home" ? "away" : "home";
+    const p0 = resolvePid(ev.pids?.[0], ev.players?.[0]);
+    const p1 = resolvePid(ev.pids?.[1], ev.players?.[1]);
+
+    if (evType === "sub" && ok) {
+      if (p0 && (getPos(p0) === "ВР" || (p1 && p1 === activeGk[s]))) {
+        activeGk[s] = p0;
+      }
+      continue;
+    }
+    if ((evType === "red" || evType === "injury") && p0 && !ev.benchCard) {
+      if (p0 === activeGk.home) activeGk.home = null;
+      if (p0 === activeGk.away) activeGk.away = null;
+      continue;
+    }
+    if (evType === "var" && /отмен|не\s+назнач|не\s+будет|нет\s+пенальти/i.test(String(ev.text || ""))) {
+      pending = null;
+      continue;
+    }
+    if (evType === "penalty" && ok) {
+      pending = {
+        side: s,
+        time: tSec,
+        min: Number(ev.min || 0),
+        takerPid: p0,
+        takerName: String(ev.players?.[0] || ""),
+      };
+      continue;
+    }
+    if (evType === "pen_goal" && ok) {
+      pushAtt(s, p0 || pending?.takerPid || null, String(ev.players?.[0] || pending?.takerName || ""), activeGk[o], "", "goal", Number(ev.min || 0));
+      pending = null;
+      continue;
+    }
+    if (evType === "pen_miss" && ok) {
+      const isSaved = /вратар|отби|парир|сейв|спас/i.test(String(ev.text || ""));
+      pushAtt(s, p0 || pending?.takerPid || null, String(ev.players?.[0] || pending?.takerName || ""), activeGk[o], "", isSaved ? "save" : "miss", Number(ev.min || 0));
+      pending = null;
+      continue;
+    }
+    if (evType === "shot" && ok && pending && pending.side === s) {
+      if (p0) pending.takerPid = p0;
+      if (ev.players?.[0]) pending.takerName = String(ev.players[0]);
+      continue;
+    }
+    if (evType === "goal" && ok && pending && pending.side === s) {
+      pushAtt(
+        s,
+        p0 || pending.takerPid,
+        String(ev.players?.[0] || pending.takerName || ""),
+        activeGk[o],
+        "",
+        "goal",
+        Number(ev.min || pending.min || 0)
+      );
+      pending = null;
+      continue;
+    }
+    if (evType === "save" && pending) {
+      const attSide = pending.side;
+      const defSide: "home" | "away" = attSide === "home" ? "away" : "home";
+      const gkCand = (p0 && getPos(p0) === "ВР")
+        ? p0
+        : (p1 && getPos(p1) === "ВР")
+          ? p1
+          : activeGk[defSide];
+      const takerCand =
+        pending.takerPid ||
+        (p1 && p1 !== gkCand && getPos(p1) !== "ВР" ? p1 : (p0 && p0 !== gkCand && getPos(p0) !== "ВР" ? p0 : null));
+      pushAtt(
+        attSide,
+        takerCand,
+        pending.takerName,
+        gkCand || activeGk[defSide] || null,
+        String(ev.players?.[0] || ""),
+        "save",
+        Number(ev.min || pending.min || 0)
+      );
+      pending = null;
+      continue;
+    }
+    if ((evType === "miss" || evType === "post") && ok && pending && pending.side === s) {
+      pushAtt(
+        s,
+        p0 || pending.takerPid,
+        String(ev.players?.[0] || pending.takerName || ""),
+        activeGk[o],
+        "",
+        "miss",
+        Number(ev.min || pending.min || 0)
+      );
+      pending = null;
+      continue;
+    }
+  }
+
+  return out;
+}
+
 export async function computeGoalkeeperCompMetrics(
   ctx: AdvancedStatsServerContext,
   fixtures: any[]
@@ -530,9 +750,86 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
         totalGames: number;
       }>();
 
+      const penaltyTakerMap = new Map<string, {
+        pid: string;
+        name: string;
+        pos: string;
+        teamId: string;
+        team: string;
+        teamLogo: string;
+        scored: number;
+        savedByGk: number;
+        missed: number;
+        taken: number;
+      }>();
+
+      const penaltyGkMap = new Map<string, {
+        pid: string;
+        name: string;
+        teamId: string;
+        team: string;
+        teamLogo: string;
+        saved: number;
+        conceded: number;
+        missed: number;
+        faced: number;
+      }>();
+
       const nonTechFx = compFx.filter((f: any) => !f.tech);
       await processMatchesInChunks(ctx, nonTechFx, (f, mObj) => {
         const events: any[] = Array.isArray(mObj?.events) ? mObj.events : [];
+
+        // Penalty attempts (takers & goalkeepers)
+        const penAttempts = extractMatchPenaltyAttempts(ctx, f, mObj);
+        for (const pa of penAttempts) {
+          if (pa.takerPid) {
+            const dbP = ctx.player(pa.takerPid);
+            const tTid = pa.takerTeamId || (pa.attSide === "away" ? f.away : f.home);
+            let pt = penaltyTakerMap.get(pa.takerPid);
+            if (!pt) {
+              pt = {
+                pid: pa.takerPid,
+                name: dbP?.name || pa.takerName || "Игрок",
+                pos: dbP?.pos || f.st?.players?.[pa.takerPid]?.pos || "",
+                teamId: tTid,
+                team: ctx.tn(tTid),
+                teamLogo: ctx.teamLogo(tTid),
+                scored: 0,
+                savedByGk: 0,
+                missed: 0,
+                taken: 0,
+              };
+              penaltyTakerMap.set(pa.takerPid, pt);
+            }
+            pt.taken += 1;
+            if (pa.outcome === "goal") pt.scored += 1;
+            else if (pa.outcome === "save") pt.savedByGk += 1;
+            else pt.missed += 1;
+          }
+          if (pa.gkPid) {
+            const dbGk = ctx.player(pa.gkPid);
+            const gTid = pa.gkTeamId || (pa.defSide === "away" ? f.away : f.home);
+            let pg = penaltyGkMap.get(pa.gkPid);
+            if (!pg) {
+              pg = {
+                pid: pa.gkPid,
+                name: dbGk?.name || pa.gkName || "Вратарь",
+                teamId: gTid,
+                team: ctx.tn(gTid),
+                teamLogo: ctx.teamLogo(gTid),
+                saved: 0,
+                conceded: 0,
+                missed: 0,
+                faced: 0,
+              };
+              penaltyGkMap.set(pa.gkPid, pg);
+            }
+            pg.faced += 1;
+            if (pa.outcome === "save") pg.saved += 1;
+            else if (pa.outcome === "goal") pg.conceded += 1;
+            else pg.missed += 1;
+          }
+        }
 
         // Duos from goal events
         for (const ev of events) {
@@ -688,6 +985,20 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
           b.saves - a.saves
       );
 
+      const penaltyTakers = Array.from(penaltyTakerMap.values())
+        .map((t) => ({
+          ...t,
+          pct: t.taken > 0 ? +((t.scored / t.taken) * 100).toFixed(1) : 0,
+        }))
+        .sort((a, b) => b.scored - a.scored || b.pct - a.pct || b.taken - a.taken || a.name.localeCompare(b.name));
+
+      const penaltyGoalkeepers = Array.from(penaltyGkMap.values())
+        .map((g) => ({
+          ...g,
+          savePct: g.faced > 0 ? +((g.saved / g.faced) * 100).toFixed(1) : 0,
+        }))
+        .sort((a, b) => b.saved - a.saved || b.savePct - a.savePct || b.faced - a.faced || a.name.localeCompare(b.name));
+
       res.json({
         comp,
         compName: resolveCompDisplay(ctx, comp),
@@ -697,6 +1008,8 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
         duos,
         jokers,
         goalkeepers,
+        penaltyTakers,
+        penaltyGoalkeepers,
       });
     } catch (err: any) {
       console.error("[GET /api/stats/analytics]", err);
