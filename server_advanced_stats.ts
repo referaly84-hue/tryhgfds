@@ -74,9 +74,15 @@ export function computeExpectedPointsPair(xgHome: number, xgAway: number): {
       else pAwayWin += p;
     }
   }
+  const rawH = Math.max(0, Number(xgHome) || 0);
+  const rawA = Math.max(0, Number(xgAway) || 0);
+  const xgDiff = rawH - rawA;
+  const XPTS_DRAW_MARGIN = 0.2;
+  const homeXPts = xgDiff >= XPTS_DRAW_MARGIN ? 3 : xgDiff <= -XPTS_DRAW_MARGIN ? 0 : 1;
+  const awayXPts = xgDiff <= -XPTS_DRAW_MARGIN ? 3 : xgDiff >= XPTS_DRAW_MARGIN ? 0 : 1;
   return {
-    homeXPts: +(3 * pHomeWin + pDraw).toFixed(3),
-    awayXPts: +(3 * pAwayWin + pDraw).toFixed(3),
+    homeXPts,
+    awayXPts,
     pHomeWin: +pHomeWin.toFixed(3),
     pDraw: +pDraw.toFixed(3),
     pAwayWin: +pAwayWin.toFixed(3),
@@ -417,8 +423,8 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
         const stHome = f.st?.teams?.home;
         const stAway = f.st?.teams?.away;
         const hasXg = stHome && stAway && (Number.isFinite(Number(stHome.xg)) || Number.isFinite(Number(stAway.xg)));
-        const xgH = hasXg ? Math.max(0.05, Number(stHome.xg || 0)) : Math.max(0.25, hg * 0.85 + 0.35);
-        const xgA = hasXg ? Math.max(0.05, Number(stAway.xg || 0)) : Math.max(0.25, ag * 0.85 + 0.35);
+        const xgH = hasXg ? Math.max(0, Number(stHome.xg || 0)) : hg;
+        const xgA = hasXg ? Math.max(0, Number(stAway.xg || 0)) : ag;
 
         const ep = computeExpectedPointsPair(xgH, xgA);
         const hRow = ensureXptsTeam(f.home);
@@ -461,8 +467,8 @@ export function registerAdvancedStatsRoutes(app: Express, ctx: AdvancedStatsServ
         xg: +r.xg.toFixed(2),
         xga: +r.xga.toFixed(2),
         xgd: +(r.xg - r.xga).toFixed(2),
-        xPts: +r.xPts.toFixed(2),
-        ptsDiff: +(r.pts - r.xPts).toFixed(2),
+        xPts: Math.round(r.xPts),
+        ptsDiff: Math.round(r.pts - Math.round(r.xPts)),
         actualPos: 0,
         xPos: 0,
         posDiff: 0,

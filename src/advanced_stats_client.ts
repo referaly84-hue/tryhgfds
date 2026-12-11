@@ -200,12 +200,12 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       <div class="adv-kpi">
         <div class="adv-kpi-lbl">🍀 Повезло больше всех</div>
         <div class="adv-kpi-val" style="font-size:17px">${maxLucky ? e(maxLucky.team) : "—"}</div>
-        <div class="adv-kpi-sub">${maxLucky ? `Набрали ${maxLucky.pts} очков, хотя по моментам наиграли на ${maxLucky.xPts.toFixed(2)} (${fmtSigned(maxLucky.ptsDiff, 2)})` : "Нет данных"}</div>
+        <div class="adv-kpi-sub">${maxLucky ? `Набрали ${maxLucky.pts} очков, хотя по моментам наиграли на ${Math.round(maxLucky.xPts)} (${fmtSigned(maxLucky.ptsDiff, 0)})` : "Нет данных"}</div>
       </div>
       <div class="adv-kpi">
         <div class="adv-kpi-lbl">😤 Недобор очков</div>
         <div class="adv-kpi-val" style="font-size:17px">${maxUnlucky ? e(maxUnlucky.team) : "—"}</div>
-        <div class="adv-kpi-sub">${maxUnlucky ? `Набрали ${maxUnlucky.pts} очков, хотя по игре заслуживали ${maxUnlucky.xPts.toFixed(2)} (${fmtSigned(maxUnlucky.ptsDiff, 2)})` : "Нет данных"}</div>
+        <div class="adv-kpi-sub">${maxUnlucky ? `Набрали ${maxUnlucky.pts} очков, хотя по игре заслуживали ${Math.round(maxUnlucky.xPts)} (${fmtSigned(maxUnlucky.ptsDiff, 0)})` : "Нет данных"}</div>
       </div>
     </div>
 
@@ -241,8 +241,8 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
                 <td class="l">${teamCellHtml(e, r.tid, r.team, r.teamLogo)}</td>
                 <td>${r.m}</td>
                 <td><b>${r.pts}</b></td>
-                <td><b style="color:var(--green)">${Number(r.xPts).toFixed(2)}</b></td>
-                <td>${deltaBadgeHtml(r.ptsDiff, 2)}</td>
+                <td><b style="color:var(--green)">${Math.round(Number(r.xPts || 0))}</b></td>
+                <td>${deltaBadgeHtml(r.ptsDiff, 0)}</td>
                 <td class="muted">${r.actualPos}-е</td>
                 <td>${r.m > 0 ? `<b style="color:var(--deep)">${r.xPos}-е место</b>` : "—"}</td>
                 <td>${Number(r.xg).toFixed(2)}</td>
@@ -255,7 +255,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       </div>
       <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;color:var(--muted);line-height:1.55">
         <b style="color:var(--ink)">Как читать эту таблицу:</b><br>
-        • <b>Ожид. очки (xPTS)</b> — сколько очков команда заслуживала набрать исходя из опасности ударов в каждом матче (xG).<br>
+        • <b>Ожид. очки (xPTS)</b> — целые очки, которые команда заслуживала набрать по моментам (xG): <b>3</b> — за перевес по xG, <b>1</b> — при равной игре, <b>0</b> — если соперник создал больше моментов.<br>
         • <b>Перебор / Недобор</b>: <span style="color:#166534;font-weight:700">зелёный «+»</span> значит команда выжала больше очков, чем наиграла (отличная реализация или везение); <span style="color:#991b1b;font-weight:700">красный «−»</span> значит команда теряет очки там, где по игре должна была выигрывать.<br>
         • <b>Должна занимать</b> — конкретное место в таблице, которое команда заслуживает по качеству игры (xPTS).<br>
         • <b>Моменты в атаке (xG)</b> и <b>у своих ворот (xGA)</b> показывают остроту моментов команды и её соперников.

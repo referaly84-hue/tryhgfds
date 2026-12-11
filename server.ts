@@ -30990,8 +30990,8 @@ app.get("/api/leaders", async (req, res) => {
     const hg = typeof f.hg === "number" ? f.hg : Number(stH?.g || 0);
     const ag = typeof f.ag === "number" ? f.ag : Number(stA?.g || 0);
     const hasXg = stH && stA && (Number.isFinite(Number(stH.xg)) || Number.isFinite(Number(stA.xg)));
-    const xgH = hasXg ? Math.max(0.05, Number(stH.xg || 0)) : Math.max(0.25, hg * 0.85 + 0.35);
-    const xgA = hasXg ? Math.max(0.05, Number(stA.xg || 0)) : Math.max(0.25, ag * 0.85 + 0.35);
+    const xgH = hasXg ? Math.max(0, Number(stH.xg || 0)) : hg;
+    const xgA = hasXg ? Math.max(0, Number(stA.xg || 0)) : ag;
     const ep = computeExpectedPointsPair(xgH, xgA);
     xptsByTid.set(f.home, (xptsByTid.get(f.home) || 0) + ep.homeXPts);
     xptsByTid.set(f.away, (xptsByTid.get(f.away) || 0) + ep.awayXPts);
@@ -31038,7 +31038,7 @@ app.get("/api/leaders", async (req, res) => {
       teamLogo: teamLogo(x.tid),
       xg: +x.xg.toFixed(2),
       xga: +x.xga.toFixed(2),
-      xPts: +(xptsByTid.get(String(x.tid)) || 0).toFixed(2)
+      xPts: Math.round(xptsByTid.get(String(x.tid)) || 0)
     };
   });
   const compTeams = db.teams.filter((t) => t.comp === comp);
