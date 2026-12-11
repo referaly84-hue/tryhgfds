@@ -26,8 +26,6 @@ const STATE = {
   xptsViewMode: "xpts" as "xpts" | "real",
   analyticsSort: {
     xpts: { key: "xPos", dir: "asc" as "asc" | "desc" },
-    duos: { key: "_rank", dir: "asc" as "asc" | "desc" },
-    jokers: { key: "_rank", dir: "asc" as "asc" | "desc" },
     gk: { key: "_rank", dir: "asc" as "asc" | "desc" },
   },
 };
@@ -136,19 +134,13 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
     return;
   }
   const xptsRaw = (Array.isArray(d.xptsTable) ? d.xptsTable : []).map((r: any, idx: number) => ({ ...r, _rank: idx + 1 }));
-  const duosRaw = (Array.isArray(d.duos) ? d.duos : []).map((x: any, idx: number) => ({
-    ...x,
-    _rank: idx + 1,
-    pairName: `${x.primaryName || ""} + ${x.secondaryName || ""}`.trim(),
-  }));
-  const jokersRaw = (Array.isArray(d.jokers) ? d.jokers : []).map((j: any, idx: number) => ({ ...j, _rank: idx + 1 }));
   const goalkeepersRaw = (Array.isArray(d.goalkeepers) ? d.goalkeepers : []).map((g: any, idx: number) => ({ ...g, _rank: idx + 1 }));
 
   const maxLucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => b.ptsDiff - a.ptsDiff)[0];
   const maxUnlucky = [...xptsRaw].filter((x) => x.m > 0).sort((a, b) => a.ptsDiff - b.ptsDiff)[0];
 
   type SortTableKey = keyof typeof STATE.analyticsSort;
-  const DEFAULT_ASC_KEYS = new Set(["_rank", "xPos", "actualPos", "team", "pairName", "name", "conceded", "xl", "l", "ga"]);
+  const DEFAULT_ASC_KEYS = new Set(["_rank", "xPos", "actualPos", "team", "name", "conceded", "xl", "l", "ga"]);
 
   const sortRows = <T extends Record<string, any>>(rows: T[], table: SortTableKey): T[] => {
     const cfg = STATE.analyticsSort[table];
@@ -182,8 +174,6 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
 
   const draw = () => {
     const xpts = sortRows(xptsRaw, "xpts");
-    const duos = sortRows(duosRaw, "duos").slice(0, 20);
-    const jokers = sortRows(jokersRaw, "jokers").slice(0, 20);
     const goalkeepers = sortRows(goalkeepersRaw, "gk").slice(0, 30);
 
     host.innerHTML = `
@@ -192,7 +182,7 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
       <div>
         <h2>📈 Аналитика · ${e(d.compName || helpers.compName(comp))}</h2>
         <div class="adv-hero-sub">
-          Показывает, кто в турнире по качеству игры заслуживал больше очков, а кому повезло с реализацией. Ниже — самые опасные связки игроков, лучшие «джокеры» со скамейки и рейтинг надёжности вратарей. Нажмите на заголовок любого столбца для сортировки.
+          Показывает, кто в турнире по качеству игры заслуживал больше очков, а кому повезло с реализацией, а также рейтинг надёжности вратарей. Нажмите на заголовок любого столбца для сортировки.
         </div>
       </div>
     </div>
@@ -301,83 +291,6 @@ async function renderAnalyticsTab(host: HTMLElement, comp: string, helpers: AdvS
         • <b>Должна занимать</b> — конкретное место в таблице, которое команда заслуживает по качеству игры (xPTS).<br>
         • <b>Моменты в атаке (xG)</b> и <b>у своих ворот (xGA)</b> показывают остроту моментов команды и её соперников.`}
       </div>` : `<div class="empty">Нет завершённых матчей для расчёта ожидаемых очков.</div>`}
-    </div>
-
-    <!-- Дуэты и Джокеры -->
-    <div class="adv-grid-2">
-      <div class="panel" style="margin-bottom:0">
-        <div class="adv-sec-head">
-          <h3>🤝 Топ результативных дуэтов</h3>
-          <span class="small muted">Один игрок отдал голевой пас — второй забил</span>
-        </div>
-        ${duosRaw.length ? `
-        <div class="wrap">
-          <table class="adv-num">
-            <thead>
-              <tr>
-                ${thSort("duos", "_rank", "#")}
-                ${thSort("duos", "pairName", "Пара игроков", { left: true })}
-                ${thSort("duos", "team", "Клуб", { left: true })}
-                ${thSort("duos", "totalGoals", "Совм. голов", { title: "Сколько голов пара организовала вместе" })}
-                ${thSort("duos", "primaryScored", "Вклад (1:2)", { title: "Сколько голов забил первый игрок с паса второго : сколько второй с паса первого" })}
-              </tr>
-            </thead>
-            <tbody>
-              ${duos.map((x: any, i: number) => `
-                <tr>
-                  <td class="pos">${i + 1}</td>
-                  <td class="l">
-                    <div>${playerCellHtml(e, x.primaryId, x.primaryName)} + ${playerCellHtml(e, x.secondaryId, x.secondaryName)}</div>
-                  </td>
-                  <td class="l muted">${teamCellHtml(e, x.teamId, x.team, x.teamLogo)}</td>
-                  <td><b>${x.totalGoals}</b></td>
-                  <td class="small muted" title="${e(x.primaryName)} забил ${x.primaryScored}, ${e(x.secondaryName)} забил ${x.secondaryScored}">${x.primaryScored} : ${x.secondaryScored}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>` : `<div class="empty">Пока нет совместных голов с ассистом в сыгранных матчах.</div>`}
-      </div>
-
-      <div class="panel" style="margin-bottom:0">
-        <div class="adv-sec-head">
-          <h3>🃏 Рейтинг «Джокеров»</h3>
-          <span class="small muted">Кто лучше всех усиливает игру после выхода на замену</span>
-        </div>
-        ${jokersRaw.length ? `
-        <div class="wrap">
-          <table class="adv-num">
-            <thead>
-              <tr>
-                ${thSort("jokers", "_rank", "#")}
-                ${thSort("jokers", "name", "Игрок", { left: true })}
-                ${thSort("jokers", "team", "Клуб", { left: true })}
-                ${thSort("jokers", "subIns", "Замен", { title: "Сколько раз выходил со скамейки" })}
-                ${thSort("jokers", "subMin", "Мин", { title: "Минут сыграно после выхода на замену" })}
-                ${thSort("jokers", "subGoals", "Г", { title: "Голы после выхода на замену" })}
-                ${thSort("jokers", "subAssists", "П", { title: "Голевые передачи после выхода на замену" })}
-                ${thSort("jokers", "subGa", "Г+П", { title: "Гол + Пас после выхода на замену" })}
-                ${thSort("jokers", "subGaPer90", "Г+П / 90", { title: "Сколько голов+пасов набирает в пересчёте на полный 90-минутный матч" })}
-              </tr>
-            </thead>
-            <tbody>
-              ${jokers.map((j: any, i: number) => `
-                <tr>
-                  <td class="pos">${i + 1}</td>
-                  <td class="l">${playerCellHtml(e, j.pid, j.name)}</td>
-                  <td class="l muted">${teamCellHtml(e, j.teamId, j.team, j.teamLogo)}</td>
-                  <td>${j.subIns}</td>
-                  <td class="muted">${j.subMin}'</td>
-                  <td>${j.subGoals}</td>
-                  <td>${j.subAssists}</td>
-                  <td><b>${j.subGa}</b></td>
-                  <td><span class="tag sm">${Number(j.subGaPer90).toFixed(2)}</span></td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>` : `<div class="empty">Пока нет голов или ассистов игроков, вышедших на замену.</div>`}
-      </div>
     </div>
 
     <!-- Вратари: Save% и сухая серия в минутах -->
